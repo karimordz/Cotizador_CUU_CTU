@@ -649,8 +649,35 @@
         // =========================================================================
         const INVENTARIO_CACHE_KEY = 'ctu_inventario_drive_19nov26_v3';
         const SYNC_URLS_KEY = 'ctu_sync_urls_v3';
+        const ASESOR_PERFIL_KEY = 'ctu_perfil_asesor_local_v1';
         const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz2getfFCTtaQ6E5JeTbqEqd6wcEWIs3KSjY00KkjD5E_WcoW1R2VNyYE6VHOhsfG0/exec';
         const DEFAULT_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSDWzsUa5De9K5aCyqG8lxeJSslGhKxDaBgCNnmWN4q_YY8PB0ofCQW36G2Y0tsWeAUleAC7L5IO5s0/pub?output=csv';
+
+        function guardarPerfilAsesorLocal() {
+            try {
+                const perfil = {
+                    nombre: document.getElementById('asesor-nombre-input')?.value || '',
+                    tel: document.getElementById('asesor-tel-input')?.value || '',
+                    redes: document.getElementById('asesor-redes-input')?.value || ''
+                };
+                localStorage.setItem(ASESOR_PERFIL_KEY, JSON.stringify(perfil));
+            } catch {}
+        }
+
+        function restaurarPerfilAsesorLocal() {
+            try {
+                const raw = localStorage.getItem(ASESOR_PERFIL_KEY);
+                if (!raw) return;
+                const perfil = JSON.parse(raw);
+                if (!perfil || typeof perfil !== 'object') return;
+                const elNombre = document.getElementById('asesor-nombre-input');
+                const elTel = document.getElementById('asesor-tel-input');
+                const elRedes = document.getElementById('asesor-redes-input');
+                if (elNombre && typeof perfil.nombre === 'string') elNombre.value = perfil.nombre;
+                if (elTel && typeof perfil.tel === 'string') elTel.value = perfil.tel;
+                if (elRedes && typeof perfil.redes === 'string') elRedes.value = perfil.redes;
+            } catch {}
+        }
 
         function aplicarSrcLogoCTU(src) {
             if (!src) return;
@@ -3159,6 +3186,15 @@ function doPost(e) {
                 const logoGuardado = localStorage.getItem(LOGO_CTU_STORAGE_KEY);
                 if (logoGuardado) aplicarSrcLogoCTU(logoGuardado);
             } catch {}
+
+            restaurarPerfilAsesorLocal();
+            ['asesor-nombre-input', 'asesor-tel-input', 'asesor-redes-input'].forEach(id => {
+                const inp = document.getElementById(id);
+                if (inp) {
+                    inp.addEventListener('input', guardarPerfilAsesorLocal);
+                    inp.addEventListener('change', guardarPerfilAsesorLocal);
+                }
+            });
 
             inventarioBD = cargarCacheInventario();
 
