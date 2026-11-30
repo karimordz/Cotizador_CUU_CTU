@@ -2244,7 +2244,7 @@
                 aforoReal = (isNaN(valInput) || valInput <= 0) ? aforoDefault : Math.min(aforoDefault, valInput);
             } else if (!isNaN(modIdx) && modelosActuales[modIdx]) {
                 const v = modelosActuales[modIdx];
-                const av = round2(Number(v.avaluo) || 0);
+                const av = obtenerValorAvaluoFinalUnidad(v);
                 const bonoMes = round2(Number(v.descuento) || 0);
                 const impUnidad = round2(Number(v.impulso) || 0);
                 const impAplicado = (document.getElementById('incluir-impulso')?.value === 'si' && impUnidad > 0) ? impUnidad : 0;
@@ -2306,6 +2306,15 @@
             actualizarTasaAuto();
         }
 
+        function obtenerValorAvaluoFinalUnidad(v) {
+            if (!v || typeof v !== 'object') return 0;
+            const avFinal = round2(Number(v.avaluoFinal ?? v.avaluo) || 0);
+            if (avFinal > 0) return avFinal;
+            const avBase = round2(Number(v.avaluoBase) || 0);
+            const valExc = round2(Number(v.valorExcedente) || 0);
+            return round2(avBase + valExc);
+        }
+
         function calcularCotizacion() {
             const cliente = (document.getElementById('cliente')?.value || '').trim();
             const modIdx = parseInt(document.getElementById('mod-select')?.value, 10);
@@ -2319,7 +2328,7 @@
 
             const numPart = parseInt(partVal, 10);
             const v = modelosActuales[modIdx];
-            const avaluoFinal = round2(Number(v.avaluo) || 0);
+            const avaluoFinal = obtenerValorAvaluoFinalUnidad(v);
             const precioVentaTotal = round2(Number(v.precioTotal) || 0);
             const bonoMes = round2(Number(v.descuento) || 0);
             const impulsoUnidad = round2(Number(v.impulso) || 0);
@@ -2925,6 +2934,16 @@
             return u;
         }
 
+        function resolverAvaluoFinalDesdeNumeros(rawFinal, rawBase, rawExc, rawFallback) {
+            const nFinal = limpiarNumeroCSV(rawFinal);
+            if (nFinal > 0) return round2(nFinal);
+            const nBase = limpiarNumeroCSV(rawBase);
+            const nExc = limpiarNumeroCSV(rawExc);
+            if (nBase > 0) return round2(nBase + nExc);
+            const nFall = limpiarNumeroCSV(rawFallback);
+            return nFall > 0 ? round2(nFall + nExc) : 0;
+        }
+
         function mapearFilasCrudasAInventario(arr) {
             if (!Array.isArray(arr)) return [];
             return arr.map(r => {
@@ -2934,14 +2953,20 @@
                 const lote = String(obtenerCampoJSON(r, ['lote']) || '').trim();
                 if (!fracc || !mod || !mza || !lote) return null;
                 const valAvalFinal = obtenerCampoJSON(r, ['valoravaluofinal', 'avaluofinal']);
+                const valAvalBase = obtenerCampoJSON(r, ['valoravaluobase', 'avaluobase']);
+                const valExcedente = obtenerCampoJSON(r, ['valorexcedente']);
                 const valAvalFallback = obtenerCampoJSON(r, ['avaluo']);
+                const avaluoResuelto = resolverAvaluoFinalDesdeNumeros(valAvalFinal, valAvalBase, valExcedente, valAvalFallback);
                 const valTerrReal = obtenerCampoJSON(r, ['supterrenoreal', 'terrenoreal', 'm2terr']);
                 const valTerrFallback = obtenerCampoJSON(r, ['terreno']);
                 return {
                     fracc, mod, mza, lote,
                     m2const: limpiarNumeroCSV(obtenerCampoJSON(r, ['superficieconstruccion', 'm2const', 'construccion'])),
                     m2terr: limpiarNumeroCSV(valTerrReal !== null ? valTerrReal : valTerrFallback),
-                    avaluo: limpiarNumeroCSV(valAvalFinal !== null ? valAvalFinal : valAvalFallback),
+                    avaluo: avaluoResuelto,
+                    avaluoFinal: avaluoResuelto,
+                    avaluoBase: limpiarNumeroCSV(valAvalBase),
+                    valorExcedente: limpiarNumeroCSV(valExcedente),
                     precioTotal: limpiarNumeroCSV(obtenerCampoJSON(r, ['precioventatotal', 'preciototal'])),
                     descuento: limpiarNumeroCSV(obtenerCampoJSON(r, ['pricingdescuento', 'descuento', 'bono'])),
                     impulso: limpiarNumeroCSV(obtenerCampoJSON(r, ['impulsodescuento', 'impulso'])),
@@ -3022,8 +3047,10 @@
                         const iConst = colIdx(['superficieconstruccion', 'm2const', 'construccion']);
                         let iTerr = colIdx(['supterrenoreal', 'terrenoreal', 'm2terr']);
                         if (iTerr < 0) iTerr = colIdx(['terreno']);
-                        let iAval = colIdx(['valoravaluofinal', 'avaluofinal']);
-                        if (iAval < 0) iAval = colIdx(['avaluo']);
+                        const iAvalFinal = colIdx(['valoravaluofinal', 'avaluofinal']);
+                        const iAvalBase = colIdx(['valoravaluobase', 'avaluobase']);
+                        const iValExc = colIdx(['valorexcedente']);
+                        const iAvalFallback = colIdx(['avaluo']);
                         const iPrec = colIdx(['precioventatotal', 'preciototal']);
                         const iDesc = colIdx(['pricingdescuento', 'descuento', 'bono']);
                         const iImp = colIdx(['impulsodescuento', 'impulso']);
@@ -3038,11 +3065,20 @@
                             const mza = String(cols[iMza] || '').trim();
                             const lote = String(cols[iLote] || '').trim();
                             if (!fracc || !mod || !mza || !lote) continue;
+                            const avaluoResuelto = resolverAvaluoFinalDesdeNumeros(
+                                iAvalFinal >= 0 ? cols[iAvalFinal] : 0,
+                                iAvalBase >= 0 ? cols[iAvalBase] : 0,
+                                iValExc >= 0 ? cols[iValExc] : 0,
+                                iAvalFallback >= 0 ? cols[iAvalFallback] : 0
+                            );
                             registros.push({
                                 fracc, mod, mza, lote,
                                 m2const: iConst >= 0 ? limpiarNumeroCSV(cols[iConst]) : 0,
                                 m2terr: iTerr >= 0 ? limpiarNumeroCSV(cols[iTerr]) : 0,
-                                avaluo: iAval >= 0 ? limpiarNumeroCSV(cols[iAval]) : 0,
+                                avaluo: avaluoResuelto,
+                                avaluoFinal: avaluoResuelto,
+                                avaluoBase: iAvalBase >= 0 ? limpiarNumeroCSV(cols[iAvalBase]) : 0,
+                                valorExcedente: iValExc >= 0 ? limpiarNumeroCSV(cols[iValExc]) : 0,
                                 precioTotal: iPrec >= 0 ? limpiarNumeroCSV(cols[iPrec]) : 0,
                                 descuento: iDesc >= 0 ? limpiarNumeroCSV(cols[iDesc]) : 0,
                                 impulso: iImp >= 0 ? limpiarNumeroCSV(cols[iImp]) : 0,
