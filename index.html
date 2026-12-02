@@ -182,7 +182,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
                     <div>
                         <h2 class="text-lg sm:text-xl font-extrabold text-[#1C3755]">Parámetros de Cotización</h2>
-                        <p class="text-xs text-slate-500">Selecciona cliente, ubicación disponible y esquema financiero para generar el desglose oficial.</p>
+                        <p class="text-xs text-slate-500">Selecciona cliente, ubicación disponible (o en proceso) y esquema financiero para generar el desglose oficial.</p>
                     </div>
                     <span id="badge-sync-status" class="text-[11px] font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
                         Inventario activo
@@ -211,7 +211,7 @@
                         </div>
 
                         <div id="wrap-mod-select" class="md:col-span-12">
-                            <label for="mod-select" class="block text-[11px] font-extrabold text-slate-600 uppercase tracking-wider mb-1">Ubicación y Modelo Disponible</label>
+                            <label for="mod-select" class="block text-[11px] font-extrabold text-slate-600 uppercase tracking-wider mb-1">Ubicación y Modelo Cotizable</label>
                             <select id="mod-select" class="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-sm font-medium text-slate-400" required>
                                 <option value="" disabled selected hidden>Elige</option>
                             </select>
@@ -233,7 +233,8 @@
                                 <option value="" disabled selected hidden>Elige</option>
                                 <option value="BBVA" class="text-[#1C3755] font-extrabold">BBVA</option>
                                 <option value="Banorte" class="text-[#1C3755] font-extrabold">Banorte</option>
-                                <option value="Santander" class="text-[#1C3755] font-extrabold">Santander</option>
+                                <option value="Hipoteca Santander" class="text-[#1C3755] font-extrabold">Hipoteca Santander</option>
+                                <option value="Santander Free" class="text-[#1C3755] font-extrabold">Santander Free</option>
                                 <option value="Infonavit" class="text-[#1C3755] font-extrabold">Infonavit</option>
                             </select>
                         </div>
@@ -528,7 +529,7 @@
 
                 <div id="contenedor-subvista-tarjetas" class="hidden transition-all duration-200 pt-1">
                     <div class="flex items-center justify-between mb-3">
-                        <h3 class="text-sm font-extrabold text-[#1C3755] uppercase tracking-wider">Ubicaciones Disponibles Ordenadas por Manzana</h3>
+                        <h3 class="text-sm font-extrabold text-[#1C3755] uppercase tracking-wider">Ubicaciones Cotizables Ordenadas por Manzana</h3>
                         <span id="tarjetas-conteo" class="text-xs font-bold text-slate-500"></span>
                     </div>
                     <div id="lista-tarjetas-mapa" class="space-y-4"></div>
@@ -870,6 +871,12 @@
             if (s.includes('FIRM')) return 'FIRMADA';
             if (s === '0' || s.includes('VEND') || s.includes('ESCR')) return 'VENDIDA';
             return 'NO DISPONIBLE';
+        }
+
+        // Permite cotizar Disponible, Apartada y En Crédito; bloquea únicamente Vendida/Firmada y No Disponible
+        function esCotizable(estatus) {
+            const est = normalizarEstatus(estatus);
+            return est === 'DISPONIBLE' || est === 'APARTADA' || est === 'EN CREDITO';
         }
 
         function estiloSemaforo(est) {
@@ -1648,8 +1655,13 @@
                     : 'btn-fracc-mapa shrink-0 px-4 py-2 rounded-xl text-xs font-extrabold transition bg-slate-100 text-slate-700 hover:bg-[#D2983C] hover:text-white';
             });
 
-            const dispFracc = inventarioBD.filter(u => u.fracc === fraccMapaActivo && normalizarEstatus(u.estatus) === 'DISPONIBLE');
-            if (sub) sub.textContent = `${dispFracc.length} ubicaciones disponibles en este desarrollo · Haz clic en cualquier lote blanco para cotizar`;
+            const cotizablesFracc = inventarioBD.filter(u => u.fracc === fraccMapaActivo && esCotizable(u.estatus));
+            const dispLibres = cotizablesFracc.filter(u => normalizarEstatus(u.estatus) === 'DISPONIBLE').length;
+            const enProceso = cotizablesFracc.length - dispLibres;
+            if (sub) {
+                const extraProceso = enProceso > 0 ? ` (+${enProceso} apartadas/en crédito también cotizables)` : '';
+                sub.textContent = `${dispLibres} disponibles${extraProceso} · Haz clic en cualquier lote Disponible, Apartado o En Crédito para cotizar`;
+            }
 
             let mp;
             if (fraccMapaActivo === 'MONTOLIVO 3') mp = construirMasterplanMontolivo3();
@@ -1659,7 +1671,7 @@
             else mp = construirMasterplanVilanova4();
 
             renderMasterplanSVG(mp);
-            renderTarjetasMapa(dispFracc);
+            renderTarjetasMapa(cotizablesFracc);
             cambiarSubvistaMapa(subvistaMapaActiva);
         }
 
@@ -1828,12 +1840,12 @@
                 if (lbl) lbl.textContent = `${fracc} · M${loteEditandoMapa.mza} L${loteEditandoMapa.lote} (${u ? u.mod : 'Sin alta'})`;
                 if (sel) sel.value = u ? normalizarEstatus(u.estatus) : 'NO DISPONIBLE';
                 if (ctrls) ctrls.classList.remove('hidden');
-                if (!u || normalizarEstatus(u.estatus) !== 'DISPONIBLE') return;
+                if (!u || !esCotizable(u.estatus)) return;
             }
 
-            if (!u || normalizarEstatus(u.estatus) !== 'DISPONIBLE') {
+            if (!u || !esCotizable(u.estatus)) {
                 const estLabel = u ? estiloSemaforo(u.estatus).label : 'Vendida';
-                mostrarToast(`M${String(mza).split('-')[0]} L${lote} (${estLabel}) no está disponible para cotización.`, 'warn');
+                mostrarToast(`M${String(mza).split('-')[0]} L${lote} (${estLabel}) ya está cerrada/no disponible y no se puede cotizar.`, 'warn');
                 return;
             }
             cargarUnidadEnCotizador(u);
@@ -1876,10 +1888,10 @@
             if (!lista) return;
 
             const ordenadas = [...dispFracc].sort(compararLotesNatural);
-            if (cont) cont.textContent = `${ordenadas.length} disponibles`;
+            if (cont) cont.textContent = `${ordenadas.length} cotizables`;
 
             if (!ordenadas.length) {
-                lista.innerHTML = `<div class="p-6 text-center text-xs font-semibold text-slate-500 bg-slate-50 rounded-xl border border-slate-200">No hay ubicaciones disponibles actualmente en este fraccionamiento.</div>`;
+                lista.innerHTML = `<div class="p-6 text-center text-xs font-semibold text-slate-500 bg-slate-50 rounded-xl border border-slate-200">No hay ubicaciones cotizables actualmente en este fraccionamiento.</div>`;
                 return;
             }
 
@@ -1898,18 +1910,24 @@
                             <span class="text-xs font-bold text-slate-500">${TITULOS_OFICIALES[fraccMapaActivo] || fraccMapaActivo}</span>
                         </div>
                         <span class="text-[11px] font-extrabold text-[#1C3755] bg-white px-2.5 py-0.5 rounded-full border border-slate-200">
-                            ${unidades.length} ${unidades.length === 1 ? 'ubicación disponible' : 'ubicaciones disponibles'}
+                            ${unidades.length} ${unidades.length === 1 ? 'ubicación cotizable' : 'ubicaciones cotizables'}
                         </span>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                         ${unidades.map(u => {
                             const desc = Number(u.descuento) || 0;
                             const imp = Number(u.impulso) || 0;
+                            const estNorm = normalizarEstatus(u.estatus);
+                            const badgeEst = estNorm === 'APARTADA'
+                                ? `<span class="text-[11px] font-extrabold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">Apartada</span>`
+                                : estNorm === 'EN CREDITO'
+                                    ? `<span class="text-[11px] font-extrabold text-amber-800 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-full">En Crédito</span>`
+                                    : `<span class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Disponible</span>`;
                             return `
                             <div onclick='cargarUnidadEnCotizador(${JSON.stringify(u).replace(/'/g, "&apos;")})' class="cursor-pointer bg-white hover:bg-amber-50/40 border border-slate-200 hover:border-[#D2983C] rounded-xl p-3.5 shadow-sm transition flex flex-col justify-between gap-2">
                                 <div class="flex items-center justify-between">
                                     <span class="px-2.5 py-0.5 rounded-md bg-ctu text-white text-[11px] font-black">M${u.mza} · L${u.lote}</span>
-                                    <span class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Disponible</span>
+                                    ${badgeEst}
                                 </div>
                                 <div class="space-y-0.5">
                                     <p class="font-black text-sm text-[#1C3755]">${u.mod}</p>
@@ -1945,7 +1963,9 @@
             }
             actualizarVisibilidadImpulso();
             actualizarTasaAuto();
-            mostrarToast(`Ubicación cargada: ${u.fracc} · M${u.mza} L${u.lote} (${u.mod})`, 'ok');
+            const estNorm = normalizarEstatus(u.estatus);
+            const notaEst = estNorm !== 'DISPONIBLE' ? ` [${estiloSemaforo(estNorm).label}]` : '';
+            mostrarToast(`Ubicación cargada: ${u.fracc} · M${u.mza} L${u.lote} (${u.mod})${notaEst}`, 'ok');
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
@@ -1962,13 +1982,14 @@
             const prevImpulso = impSel ? impSel.value : 'no';
 
             const resumen = obtenerResumenConteoInventario(inventarioBD);
-            if (badge) badge.textContent = `Disponibles: ${resumen.disponibles} / ${resumen.total} u.`;
+            const totalCotizables = resumen.disponibles + resumen.apartadas + resumen.credito;
+            if (badge) badge.textContent = `Cotizables: ${totalCotizables} (${resumen.disponibles} disp.) / ${resumen.total} u.`;
 
             const presentes = new Set(inventarioBD.map(i => i.fracc));
             const lista = ORDEN_FRACC.filter(f => presentes.has(f));
             fraccSel.innerHTML = `<option value="" disabled selected hidden>Elige</option>` + lista.map(f => {
-                const c = inventarioBD.filter(i => i.fracc === f && normalizarEstatus(i.estatus) === 'DISPONIBLE').length;
-                return `<option value="${f}" class="text-slate-800 font-semibold">${ETIQUETAS_BOTON[f] || f} (${c} disponibles)</option>`;
+                const c = inventarioBD.filter(i => i.fracc === f && esCotizable(i.estatus)).length;
+                return `<option value="${f}" class="text-slate-800 font-semibold">${ETIQUETAS_BOTON[f] || f} (${c} cotizables)</option>`;
             }).join('');
 
             if (previoFracc && lista.includes(previoFracc)) {
@@ -2058,19 +2079,23 @@
             if (!montoCredito || montoCredito <= 0) {
                 return { mensualidad: 0, ingresoReq: 0, aniosTexto: '20 años' };
             }
-            const mensualidadInicial = round2(montoCredito * 0.0105499878);
+            // Fuente oficial Santander_Simulador_Desarrollo_Hipoteca_Free.pdf:
+            // Tasa inicial 10.85% fija primeros 36 meses; desde mes 37 baja 0.25% anual hasta 9.85%
+            const mensualidadInicial = round2(pmt(montoCredito, 0.1085, plazoOriginalMeses));
             const ingresoReq = round2(mensualidadInicial / 0.60);
-            const pagoCapitalInteresBase = pmt(montoCredito, 0.1085, plazoOriginalMeses);
 
             let saldo = montoCredito;
             let meses = 0;
             while (saldo > 0.01 && meses < plazoOriginalMeses) {
-                const anioActual = Math.floor(meses / 12);
-                const tasaAnual = Math.max(0.0985, round2((0.1085 - anioActual * 0.0020) * 10000) / 10000);
+                let tasaAnual = 0.1085;
+                if (meses >= 72) tasaAnual = 0.0985;
+                else if (meses >= 60) tasaAnual = 0.1010;
+                else if (meses >= 48) tasaAnual = 0.1035;
+                else if (meses >= 36) tasaAnual = 0.1060;
                 const r = tasaAnual / 12;
                 meses++;
                 const interesMes = saldo * r;
-                const abonoCapital = Math.max(0, pagoCapitalInteresBase - interesMes);
+                const abonoCapital = Math.max(0, mensualidadInicial - interesMes);
                 saldo -= abonoCapital;
             }
             const aniosExactos = (meses / 12).toFixed(1);
@@ -2078,21 +2103,29 @@
             return {
                 mensualidad: mensualidadInicial,
                 ingresoReq,
-                aniosTexto: `${aniosLimpiado} años`
+                aniosTexto: `${aniosLimpiado} años (${meses} meses)`
             };
         }
 
         function calcularCostoAvaluoPorInstitucion(institucion, avaluoFinal) {
             const av = Number(avaluoFinal) || 0;
             if (institucion === 'Banorte') {
+                // Fuente oficial Banorte Desarrollador Fuerte: $5,800 con IVA
                 if (av <= 1500000) return 4500;
                 if (av <= 2000000) return 5200;
                 return 5800;
             }
-            if (institucion === 'BBVA' || institucion === 'Santander') {
-                if (av <= 1500000) return 5500;
-                if (av <= 2000000) return 7000;
-                return 8500;
+            if (institucion === 'BBVA') {
+                // Fórmula oficial Simulador BBVA: (3 al millar sobre avalúo * 1.16 IVA) + $450 gastos admin
+                return av > 0 ? round2((av * 0.003 * 1.16) + 450) : 0;
+            }
+            if (institucion === 'Hipoteca Santander') {
+                // Fuente oficial Santander_Simulador_Desarrollo_Hipoteca_Santander.pdf ($7,469 sobre $2,715,828 = 2.75 al millar)
+                return av > 0 ? round2(av * 0.00275) : 0;
+            }
+            if (institucion === 'Santander' || institucion === 'Santander Free') {
+                // Fuente oficial Santander_Simulador_Desarrollo_Hipoteca_Free.pdf: "Sin cobro de avalúo ni comisión de apertura"
+                return 0;
             }
             if (institucion === 'Infonavit') {
                 return av <= 1500000 ? 4200 : 5000;
@@ -2111,17 +2144,19 @@
                 return;
             }
             modelosActuales = inventarioBD
-                .filter(i => i.fracc === fracc && normalizarEstatus(i.estatus) === 'DISPONIBLE')
+                .filter(i => i.fracc === fracc && esCotizable(i.estatus))
                 .sort(compararLotesNatural);
             if (!modelosActuales.length) {
-                modSel.innerHTML = '<option value="" disabled selected hidden>Sin ubicaciones disponibles</option>';
+                modSel.innerHTML = '<option value="" disabled selected hidden>Sin ubicaciones cotizables</option>';
                 aplicarEstiloSelectPlaceholder(modSel);
                 actualizarVisibilidadImpulso();
                 return;
             }
-            modSel.innerHTML = `<option value="" disabled selected hidden>Elige</option>` + modelosActuales.map((u, idx) =>
-                `<option value="${idx}" class="text-slate-800 font-semibold">M${u.mza} L${u.lote} · ${u.mod} — Precio de Venta: ${formatoMoneda(u.precioTotal)}</option>`
-            ).join('');
+            modSel.innerHTML = `<option value="" disabled selected hidden>Elige</option>` + modelosActuales.map((u, idx) => {
+                const estNorm = normalizarEstatus(u.estatus);
+                const sufijoEst = estNorm !== 'DISPONIBLE' ? ` · [${estiloSemaforo(estNorm).label}]` : '';
+                return `<option value="${idx}" class="text-slate-800 font-semibold">M${u.mza} L${u.lote} · ${u.mod} — Precio de Venta: ${formatoMoneda(u.precioTotal)}${sufijoEst}</option>`;
+            }).join('');
             modSel.value = '';
             aplicarEstiloSelectPlaceholder(modSel);
             actualizarVisibilidadImpulso();
@@ -2228,7 +2263,11 @@
                 tasaInput.value = '9.20%';
                 return;
             }
-            if (inst === 'Santander') {
+            if (inst === 'Hipoteca Santander') {
+                tasaInput.value = '8.95%';
+                return;
+            }
+            if (inst === 'Santander' || inst === 'Santander Free') {
                 tasaInput.value = '10.85% a 9.85%';
                 return;
             }
@@ -2250,6 +2289,7 @@
                 const impAplicado = (document.getElementById('incluir-impulso')?.value === 'si' && impUnidad > 0) ? impUnidad : 0;
                 const precioFinalVenta = round2((Number(v.precioTotal) || 0) - bonoMes - impAplicado);
                 const cofiNeto = prog === 'Cofinavit' ? round2(parseFloat(document.getElementById('credito-cofinavit-neto')?.value) || 0) : 0;
+                const invEst = inst === 'BBVA' ? round2(780 * numPart) : (inst === 'Banorte' ? 750 : 0);
 
                 const est = resolverEstructuraCreditoBanco({
                     institucion: inst,
@@ -2259,7 +2299,7 @@
                     avaluoFinal: av,
                     precioFinalVenta,
                     notariales: round2(av * 0.07),
-                    investigacion: round2(780 * numPart),
+                    investigacion: invEst,
                     comApertura: 0,
                     avaluoGasto: calcularCostoAvaluoPorInstitucion(inst, av),
                     apartado: 10000,
@@ -2391,22 +2431,34 @@
                     tasaDecimal = tasaNum / 100;
                     tasaTexto = `${tasaNum.toFixed(2)}%`;
                     document.getElementById('res-institucion-head').textContent = 'CTU · BBVA TASA PREFERENCIAL';
-                    if (tasaNum === 9.65) {
-                        mensualidad = round2((montoCredito * 0.010469614) + 35.65);
-                    } else {
-                        mensualidad = round2(pmt(montoCredito, 0.0910, plazoMeses) + (montoCredito * 0.00055) + (avaluoFinal * 0.000215));
-                    }
-                    ingresoReq = prog === 'Apoyo Infonavit' ? round2(mensualidad * 1.6666667) : round2(mensualidad * 1.90);
+                    const capIntBBVA = round2(pmt(montoCredito, tasaDecimal, plazoMeses));
+                    const segVidaBBVA = round2(montoCredito * 0.00055);
+                    const segDanosBBVA = round2(avaluoFinal * 0.0002561574);
+                    mensualidad = round2(capIntBBVA + segVidaBBVA + segDanosBBVA);
+                    ingresoReq = prog === 'Apoyo Infonavit' ? round2(mensualidad / 0.60) : round2(mensualidad / 0.50);
                 } else if (institucion === 'Banorte') {
+                    // Fuente oficial Banorte Simulador_Desarrollador Fuerte 9 Y 9.20.pdf
                     tasaDecimal = 0.0920;
                     tasaTexto = '9.20%';
-                    document.getElementById('res-institucion-head').textContent = 'CTU · BANORTE TASA PREFERENCIAL';
-                    const pagoCapInt = montoCredito * 0.009205815;
-                    const segVida = montoCredito * 0.0006;
-                    const segDanos = (avaluoFinal * 0.70) * 0.00028;
+                    document.getElementById('res-institucion-head').textContent = 'CTU · BANORTE DESARROLLADOR FUERTE';
+                    const pagoCapInt = round2(montoCredito * 0.009205815);
+                    const segVida = round2(montoCredito * 0.0006);
+                    const segDanos = round2((avaluoFinal * 0.70) * 0.00028);
                     mensualidad = round2(pagoCapInt + segVida + segDanos);
-                    ingresoReq = round2(mensualidad / 0.50);
+                    ingresoReq = prog === 'Apoyo Infonavit' ? round2(mensualidad / 0.60) : round2(mensualidad * 2);
+                } else if (institucion === 'Hipoteca Santander') {
+                    // Fuente oficial Santander_Simulador_Desarrollo_Hipoteca_Santander.pdf
+                    tasaDecimal = 0.0895;
+                    tasaTexto = '8.95%';
+                    document.getElementById('res-institucion-head').textContent = 'CTU · HIPOTECA SANTANDER';
+                    const pagoCapIntSant = round2(pmt(montoCredito, tasaDecimal, plazoMeses));
+                    const segVidaSant = round2(montoCredito * 0.0005153984);
+                    const segDanosSant = round2((avaluoFinal * 0.70) * 0.0003);
+                    const comDiferidaSant = 406.00;
+                    mensualidad = round2(pagoCapIntSant + segVidaSant + segDanosSant + comDiferidaSant);
+                    ingresoReq = prog === 'Apoyo Infonavit' ? round2(mensualidad / 0.60) : round2(mensualidad * 1.51235);
                 } else {
+                    // Fuente oficial Santander_Simulador_Desarrollo_Hipoteca_Free.pdf
                     tasaDecimal = 0.1085;
                     tasaTexto = '10.85% a 9.85%';
                     document.getElementById('res-institucion-head').textContent = 'CTU · SANTANDER HIPOTECA FREE';
@@ -2430,7 +2482,7 @@
                 inversionFinal = rawInversion <= 0.01 ? 0 : rawInversion;
                 const aforoCofinavitPct = avaluoFinal > 0 ? round2((cofinavitNeto / avaluoFinal) * 100) : 0;
 
-                const prefijoBanco = institucion === 'Santander' ? 'Santander Free' : institucion;
+                const prefijoBanco = (institucion === 'Santander' || institucion === 'Santander Free') ? 'Santander Free' : institucion;
                 document.getElementById('res-esquema').textContent = prog === 'Cofinavit'
                     ? `${prefijoBanco} ${prog} · AFORO 100.00%`
                     : prog === 'Apoyo Infonavit'
