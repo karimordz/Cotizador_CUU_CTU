@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cotizador | CTU Residencial Chihuahua</title>
+    <link id="favicon-ctu" rel="icon" type="image/png" href="logo_ctu_transparencia_engrane.png">
+    <link id="apple-icon-ctu" rel="apple-touch-icon" href="logo_ctu_transparencia_engrane.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,6 +14,7 @@
     <script>
         var LOGO_CTU_STORAGE_KEY = 'ctu_logo_oficial_src_v1';
         var LOGO_CTU_FUENTES = [
+            'logo_ctu_transparencia_engrane.png',
             'Logo_CTU_2.png',
             'Logo_CTU.png'
         ];
@@ -233,6 +236,7 @@
                                 <option value="" disabled selected hidden>Elige</option>
                                 <option value="BBVA" class="text-[#1C3755] font-extrabold">BBVA</option>
                                 <option value="Banorte" class="text-[#1C3755] font-extrabold">Banorte</option>
+                                <option value="Banorte Desarrollo Fuerte" class="text-[#1C3755] font-extrabold">Banorte Desarrollo Fuerte</option>
                                 <option value="Hipoteca Santander" class="text-[#1C3755] font-extrabold">Hipoteca Santander</option>
                                 <option value="Santander Free" class="text-[#1C3755] font-extrabold">Santander Free</option>
                                 <option value="Infonavit" class="text-[#1C3755] font-extrabold">Infonavit</option>
@@ -691,6 +695,10 @@
                     img.src = src;
                 }
             });
+            const fav = document.getElementById('favicon-ctu');
+            const apple = document.getElementById('apple-icon-ctu');
+            if (fav) fav.href = src;
+            if (apple) apple.href = src;
         }
 
         function cargarArchivoLogoCTU(ev) {
@@ -2109,7 +2117,7 @@
 
         function calcularCostoAvaluoPorInstitucion(institucion, avaluoFinal) {
             const av = Number(avaluoFinal) || 0;
-            if (institucion === 'Banorte') {
+            if (institucion === 'Banorte' || institucion === 'Banorte Desarrollo Fuerte') {
                 // Fuente oficial Banorte Desarrollador Fuerte: $5,800 con IVA
                 if (av <= 1500000) return 4500;
                 if (av <= 2000000) return 5200;
@@ -2154,8 +2162,8 @@
             }
             modSel.innerHTML = `<option value="" disabled selected hidden>Elige</option>` + modelosActuales.map((u, idx) => {
                 const estNorm = normalizarEstatus(u.estatus);
-                const sufijoEst = estNorm !== 'DISPONIBLE' ? ` · [${estiloSemaforo(estNorm).label}]` : '';
-                return `<option value="${idx}" class="text-slate-800 font-semibold">M${u.mza} L${u.lote} · ${u.mod} — Precio de Venta: ${formatoMoneda(u.precioTotal)}${sufijoEst}</option>`;
+                const sufijoEst = estNorm !== 'DISPONIBLE' ? ` [${estiloSemaforo(estNorm).label}]` : '';
+                return `<option value="${idx}" class="text-slate-800 font-semibold">M${u.mza} L${u.lote} · ${u.mod}${sufijoEst} — Precio de Venta: ${formatoMoneda(u.precioTotal)}</option>`;
             }).join('');
             modSel.value = '';
             aplicarEstiloSelectPlaceholder(modSel);
@@ -2263,6 +2271,10 @@
                 tasaInput.value = '9.20%';
                 return;
             }
+            if (inst === 'Banorte Desarrollo Fuerte') {
+                tasaInput.value = '9.00%';
+                return;
+            }
             if (inst === 'Hipoteca Santander') {
                 tasaInput.value = '8.95%';
                 return;
@@ -2276,7 +2288,7 @@
             const prog = document.getElementById('programa-banco')?.value || 'Tradicional';
             const valInput = parseFloat(document.getElementById('valor-captura')?.value);
             const numPart = parseInt(document.getElementById('participantes')?.value || '1', 10) || 1;
-            const aforoDefault = obtenerAforoMaximoPermitido(inst, prog);
+            const aforoDefault = obtenerAforoMaximoPermitido(institucion, prog);
             let aforoReal = aforoDefault;
 
             if (tipo === 'aforo') {
@@ -2289,7 +2301,7 @@
                 const impAplicado = (document.getElementById('incluir-impulso')?.value === 'si' && impUnidad > 0) ? impUnidad : 0;
                 const precioFinalVenta = round2((Number(v.precioTotal) || 0) - bonoMes - impAplicado);
                 const cofiNeto = prog === 'Cofinavit' ? round2(parseFloat(document.getElementById('credito-cofinavit-neto')?.value) || 0) : 0;
-                const invEst = inst === 'BBVA' ? round2(780 * numPart) : (inst === 'Banorte' ? 750 : 0);
+                const invEst = inst === 'BBVA' ? round2(780 * numPart) : ((inst === 'Banorte' || inst === 'Banorte Desarrollo Fuerte') ? 750 : 0);
 
                 const est = resolverEstructuraCreditoBanco({
                     institucion: inst,
@@ -2397,7 +2409,7 @@
                 const valInput = parseFloat(document.getElementById('valor-captura')?.value);
                 const notariales = round2(avaluoFinal * 0.07);
                 const avaluoGasto = calcularCostoAvaluoPorInstitucion(institucion, avaluoFinal);
-                const investigacion = institucion === 'BBVA' ? round2(780 * numPart) : (institucion === 'Banorte' ? 750 : 0);
+                const investigacion = institucion === 'BBVA' ? round2(780 * numPart) : ((institucion === 'Banorte' || institucion === 'Banorte Desarrollo Fuerte') ? 750 : 0);
                 const comApertura = 0;
                 const cofinavitNeto = prog === 'Cofinavit' ? round2(parseFloat(document.getElementById('credito-cofinavit-neto')?.value) || 0) : 0;
 
@@ -2437,14 +2449,24 @@
                     mensualidad = round2(capIntBBVA + segVidaBBVA + segDanosBBVA);
                     ingresoReq = prog === 'Apoyo Infonavit' ? round2(mensualidad / 0.60) : round2(mensualidad / 0.50);
                 } else if (institucion === 'Banorte') {
-                    // Fuente oficial Banorte Simulador_Desarrollador Fuerte 9 Y 9.20.pdf
+                    // Fuente oficial Banorte Simulador_Desarrollador Fuerte 9 Y 9.20.pdf (Tasa 9.20%)
                     tasaDecimal = 0.0920;
                     tasaTexto = '9.20%';
-                    document.getElementById('res-institucion-head').textContent = 'CTU · BANORTE DESARROLLADOR FUERTE';
+                    document.getElementById('res-institucion-head').textContent = 'CTU · BANORTE TASA PREFERENCIAL';
                     const pagoCapInt = round2(montoCredito * 0.009205815);
                     const segVida = round2(montoCredito * 0.0006);
                     const segDanos = round2((avaluoFinal * 0.70) * 0.00028);
                     mensualidad = round2(pagoCapInt + segVida + segDanos);
+                    ingresoReq = prog === 'Apoyo Infonavit' ? round2(mensualidad / 0.60) : round2(mensualidad * 2);
+                } else if (institucion === 'Banorte Desarrollo Fuerte') {
+                    // Fuente oficial Banorte Simulador_Desarrollador Fuerte 9.pdf (Tasa 9.00% exacta)
+                    tasaDecimal = 0.0900;
+                    tasaTexto = '9.00%';
+                    document.getElementById('res-institucion-head').textContent = 'CTU · BANORTE DESARROLLO FUERTE';
+                    const pagoCapIntDF = round2(montoCredito * 0.0090745813);
+                    const segVidaDF = round2(montoCredito * 0.0006);
+                    const segDanosDF = round2((avaluoFinal * 0.70) * 0.00028);
+                    mensualidad = round2(pagoCapIntDF + segVidaDF + segDanosDF);
                     ingresoReq = prog === 'Apoyo Infonavit' ? round2(mensualidad / 0.60) : round2(mensualidad * 2);
                 } else if (institucion === 'Hipoteca Santander') {
                     // Fuente oficial Santander_Simulador_Desarrollo_Hipoteca_Santander.pdf
