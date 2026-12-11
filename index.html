@@ -887,6 +887,11 @@
             return est === 'DISPONIBLE' || est === 'APARTADA' || est === 'EN CREDITO';
         }
 
+        function esModeloDuplex(modelo) {
+            const m = String(modelo || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            return m.includes('VALENCIA') || m.includes('SEVILLA') || m.includes('DUPLEX');
+        }
+
         function estiloSemaforo(est) {
             const e = normalizarEstatus(est);
             if (e === 'NO DISPONIBLE') return { fill: '#94a3b8', stroke: '#475569', text: '#ffffff', label: 'No Disponible' };
@@ -2115,8 +2120,12 @@
             };
         }
 
-        function calcularCostoAvaluoPorInstitucion(institucion, avaluoFinal) {
+        function calcularCostoAvaluoPorInstitucion(institucion, avaluoFinal, esDuplex = false) {
             const av = Number(avaluoFinal) || 0;
+            // Regla exclusiva en esquema Bancario para modelos Dúplex: avalúo de $5,000
+            if (institucion !== 'Infonavit' && esDuplex) {
+                return 5000;
+            }
             if (institucion === 'Banorte' || institucion === 'Banorte Desarrollo Fuerte') {
                 // Fuente oficial Banorte Desarrollador Fuerte: $5,800 con IVA
                 if (av <= 1500000) return 4500;
@@ -2288,7 +2297,7 @@
             const prog = document.getElementById('programa-banco')?.value || 'Tradicional';
             const valInput = parseFloat(document.getElementById('valor-captura')?.value);
             const numPart = parseInt(document.getElementById('participantes')?.value || '1', 10) || 1;
-            const aforoDefault = obtenerAforoMaximoPermitido(institucion, prog);
+            const aforoDefault = obtenerAforoMaximoPermitido(inst, prog);
             let aforoReal = aforoDefault;
 
             if (tipo === 'aforo') {
@@ -2296,6 +2305,8 @@
             } else if (!isNaN(modIdx) && modelosActuales[modIdx]) {
                 const v = modelosActuales[modIdx];
                 const av = obtenerValorAvaluoFinalUnidad(v);
+                const esDuplex = esModeloDuplex(v.mod);
+                const pctNotarial = esDuplex ? 0.075 : 0.07;
                 const bonoMes = round2(Number(v.descuento) || 0);
                 const impUnidad = round2(Number(v.impulso) || 0);
                 const impAplicado = (document.getElementById('incluir-impulso')?.value === 'si' && impUnidad > 0) ? impUnidad : 0;
@@ -2310,10 +2321,10 @@
                     valorCaptura: valInput,
                     avaluoFinal: av,
                     precioFinalVenta,
-                    notariales: round2(av * 0.07),
+                    notariales: round2(av * pctNotarial),
                     investigacion: invEst,
                     comApertura: 0,
-                    avaluoGasto: calcularCostoAvaluoPorInstitucion(inst, av),
+                    avaluoGasto: calcularCostoAvaluoPorInstitucion(inst, av, esDuplex),
                     apartado: 10000,
                     cofinavitNeto: cofiNeto
                 });
@@ -2407,8 +2418,11 @@
 
                 const tipo = document.getElementById('tipo-captura')?.value || 'aforo';
                 const valInput = parseFloat(document.getElementById('valor-captura')?.value);
-                const notariales = round2(avaluoFinal * 0.07);
-                const avaluoGasto = calcularCostoAvaluoPorInstitucion(institucion, avaluoFinal);
+                const esDuplex = esModeloDuplex(v.mod);
+                const pctNotarial = esDuplex ? 0.075 : 0.07;
+                const etiquetaPctNotarial = esDuplex ? '7.5%' : '7%';
+                const notariales = round2(avaluoFinal * pctNotarial);
+                const avaluoGasto = calcularCostoAvaluoPorInstitucion(institucion, avaluoFinal, esDuplex);
                 const investigacion = institucion === 'BBVA' ? round2(780 * numPart) : ((institucion === 'Banorte' || institucion === 'Banorte Desarrollo Fuerte') ? 750 : 0);
                 const comApertura = 0;
                 const cofinavitNeto = prog === 'Cofinavit' ? round2(parseFloat(document.getElementById('credito-cofinavit-neto')?.value) || 0) : 0;
@@ -2523,7 +2537,7 @@
                     <tr><td class="py-2 px-3.5 font-semibold text-emerald-700">Plusvalía al Escriturar</td><td class="py-2 px-3.5 text-right font-bold text-emerald-700 tabular-nums">${plusvalia > 0 ? '+' : ''}${formatoMoneda(plusvalia)}</td></tr>
                     <tr class="bg-slate-50"><td class="py-2 px-3.5 font-bold text-ctu">Crédito a Solicitar (${aforoPrint.toFixed(2)}% Aforo)</td><td class="py-2 px-3.5 text-right font-bold text-ctu tabular-nums">${formatoMoneda(montoCredito)}</td></tr>
                     <tr><td class="py-2 px-3.5 font-semibold text-slate-800">+ Enganche del Cliente</td><td class="py-2 px-3.5 text-right font-semibold text-slate-800 tabular-nums">${engancheCliente > 0 ? '+' : ''}${formatoMoneda(engancheCliente)}</td></tr>
-                    <tr><td class="py-2 px-3.5 font-bold text-slate-900">- Gastos Notariales Estimados (7%)</td><td class="py-2 px-3.5 text-right font-bold text-slate-900 tabular-nums">-${formatoMoneda(notariales)}</td></tr>
+                    <tr><td class="py-2 px-3.5 font-bold text-slate-900">- Gastos Notariales Estimados (${etiquetaPctNotarial})</td><td class="py-2 px-3.5 text-right font-bold text-slate-900 tabular-nums">-${formatoMoneda(notariales)}</td></tr>
                     <tr><td class="py-2 px-3.5">- Comisión por Apertura</td><td class="py-2 px-3.5 text-right tabular-nums">${formatoMoneda(comApertura)}</td></tr>
                     <tr><td class="py-2 px-3.5 font-bold text-slate-900">- Gastos de Investigación / Aprobación</td><td class="py-2 px-3.5 text-right font-bold text-slate-900 tabular-nums">-${formatoMoneda(investigacion)}</td></tr>
                     <tr class="bg-blue-50/70"><td class="py-2 px-3.5 font-extrabold text-ctu">= Crédito Neto Aplicado a Vivienda</td><td class="py-2 px-3.5 text-right font-extrabold text-ctu tabular-nums">${formatoMoneda(creditoNeto)}</td></tr>
