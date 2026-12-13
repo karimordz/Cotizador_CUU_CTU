@@ -2457,11 +2457,21 @@
                     tasaDecimal = tasaNum / 100;
                     tasaTexto = `${tasaNum.toFixed(2)}%`;
                     document.getElementById('res-institucion-head').textContent = 'CTU · BBVA TASA PREFERENCIAL';
-                    const capIntBBVA = round2(pmt(montoCredito, tasaDecimal, plazoMeses));
-                    const segVidaBBVA = round2(montoCredito * 0.00055);
-                    const segDanosBBVA = round2(avaluoFinal * 0.0002561574);
-                    mensualidad = round2(capIntBBVA + segVidaBBVA + segDanosBBVA);
-                    ingresoReq = prog === 'Apoyo Infonavit' ? round2(mensualidad / 0.60) : round2(mensualidad / 0.50);
+                    if (tasaNum === 9.65) {
+                        // Simulador oficial BBVA Oferta Inigualable Prime 9.65% ($25,627.16 sobre $2,444,245.20 / $2,715,828.00)
+                        const capIntBBVA965 = round2(pmt(montoCredito, 0.0965, plazoMeses));
+                        const segVidaBBVA965 = round2(montoCredito * 0.00055);
+                        const segDanosBBVA965 = round2(avaluoFinal * 0.000455305);
+                        mensualidad = round2(capIntBBVA965 + segVidaBBVA965 + segDanosBBVA965);
+                        ingresoReq = prog === 'Apoyo Infonavit' ? round2(mensualidad / 0.60) : round2(mensualidad * 1.90);
+                    } else {
+                        // Simulador oficial BBVA Oferta 9.10% ($16,843.03 sobre $1,695,800.00 / $2,119,750.00)
+                        const capIntBBVA910 = round2(pmt(montoCredito, 0.0910, plazoMeses));
+                        const segVidaBBVA910 = round2(montoCredito * 0.00055);
+                        const segDanosBBVA910 = round2(avaluoFinal * 0.0002561574);
+                        mensualidad = round2(capIntBBVA910 + segVidaBBVA910 + segDanosBBVA910);
+                        ingresoReq = prog === 'Apoyo Infonavit' ? round2(mensualidad / 0.60) : round2(mensualidad / 0.50);
+                    }
                 } else if (institucion === 'Banorte') {
                     // Fuente oficial Banorte Simulador_Desarrollador Fuerte 9 Y 9.20.pdf (Tasa 9.20%)
                     tasaDecimal = 0.0920;
