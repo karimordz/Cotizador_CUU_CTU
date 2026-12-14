@@ -2124,8 +2124,8 @@
             const av = Number(avaluoFinal) || 0;
             // Regla exclusiva en esquema Bancario para modelos Dúplex: avalúo de $5,000
             if (institucion !== 'Infonavit' && esDuplex) {
-                return 5000;
-            }
+        function calcularCostoAvaluoPorInstitucion(institucion, avaluoFinal) {
+            const av = Number(avaluoFinal) || 0;
             if (institucion === 'Banorte' || institucion === 'Banorte Desarrollo Fuerte') {
                 // Fuente oficial Banorte Desarrollador Fuerte: $5,800 con IVA
                 if (av <= 1500000) return 4500;
@@ -2324,7 +2324,7 @@
                     notariales: round2(av * pctNotarial),
                     investigacion: invEst,
                     comApertura: 0,
-                    avaluoGasto: calcularCostoAvaluoPorInstitucion(inst, av, esDuplex),
+                    avaluoGasto: esDuplex ? 5000 : calcularCostoAvaluoPorInstitucion(inst, av),
                     apartado: 10000,
                     cofinavitNeto: cofiNeto
                 });
@@ -2420,9 +2420,9 @@
                 const valInput = parseFloat(document.getElementById('valor-captura')?.value);
                 const esDuplex = esModeloDuplex(v.mod);
                 const pctNotarial = esDuplex ? 0.075 : 0.07;
-                const etiquetaPctNotarial = esDuplex ? '7.5%' : '7%';
+                const txtPctNotarial = esDuplex ? '7.5%' : '7%';
                 const notariales = round2(avaluoFinal * pctNotarial);
-                const avaluoGasto = calcularCostoAvaluoPorInstitucion(institucion, avaluoFinal, esDuplex);
+                const avaluoGasto = esDuplex ? 5000 : calcularCostoAvaluoPorInstitucion(institucion, avaluoFinal);
                 const investigacion = institucion === 'BBVA' ? round2(780 * numPart) : ((institucion === 'Banorte' || institucion === 'Banorte Desarrollo Fuerte') ? 750 : 0);
                 const comApertura = 0;
                 const cofinavitNeto = prog === 'Cofinavit' ? round2(parseFloat(document.getElementById('credito-cofinavit-neto')?.value) || 0) : 0;
@@ -2457,19 +2457,19 @@
                     tasaDecimal = tasaNum / 100;
                     tasaTexto = `${tasaNum.toFixed(2)}%`;
                     document.getElementById('res-institucion-head').textContent = 'CTU · BBVA TASA PREFERENCIAL';
+                    const capIntBBVA = round2(pmt(montoCredito, tasaDecimal, plazoMeses));
+                    const segVidaBBVA = round2(montoCredito * 0.00055);
                     if (tasaNum === 9.65) {
-                        // Simulador oficial BBVA Oferta Inigualable Prime 9.65% ($25,627.16 sobre $2,444,245.20 / $2,715,828.00)
-                        const capIntBBVA965 = round2(pmt(montoCredito, 0.0965, plazoMeses));
-                        const segVidaBBVA965 = round2(montoCredito * 0.00055);
+                        // Auditoría oficial BBVA Oferta Inigualable Prime 9.65%:
+                        // Cap+Int ($23,046.30) + Vida ($1,344.33) + Daños 0.0455305% avalúo ($1,236.53) = $25,627.16 | Ingreso = $48,691.60
                         const segDanosBBVA965 = round2(avaluoFinal * 0.000455305);
-                        mensualidad = round2(capIntBBVA965 + segVidaBBVA965 + segDanosBBVA965);
+                        mensualidad = round2(capIntBBVA + segVidaBBVA + segDanosBBVA965);
                         ingresoReq = prog === 'Apoyo Infonavit' ? round2(mensualidad / 0.60) : round2(mensualidad * 1.90);
                     } else {
-                        // Simulador oficial BBVA Oferta 9.10% ($16,843.03 sobre $1,695,800.00 / $2,119,750.00)
-                        const capIntBBVA910 = round2(pmt(montoCredito, 0.0910, plazoMeses));
-                        const segVidaBBVA910 = round2(montoCredito * 0.00055);
+                        // Auditoría oficial BBVA Oferta 9.10%:
+                        // Cap+Int ($15,367.35) + Vida ($932.69) + Daños 0.02561574% avalúo ($542.99) = $16,843.03 | Ingreso = $33,686.06
                         const segDanosBBVA910 = round2(avaluoFinal * 0.0002561574);
-                        mensualidad = round2(capIntBBVA910 + segVidaBBVA910 + segDanosBBVA910);
+                        mensualidad = round2(capIntBBVA + segVidaBBVA + segDanosBBVA910);
                         ingresoReq = prog === 'Apoyo Infonavit' ? round2(mensualidad / 0.60) : round2(mensualidad / 0.50);
                     }
                 } else if (institucion === 'Banorte') {
@@ -2547,7 +2547,7 @@
                     <tr><td class="py-2 px-3.5 font-semibold text-emerald-700">Plusvalía al Escriturar</td><td class="py-2 px-3.5 text-right font-bold text-emerald-700 tabular-nums">${plusvalia > 0 ? '+' : ''}${formatoMoneda(plusvalia)}</td></tr>
                     <tr class="bg-slate-50"><td class="py-2 px-3.5 font-bold text-ctu">Crédito a Solicitar (${aforoPrint.toFixed(2)}% Aforo)</td><td class="py-2 px-3.5 text-right font-bold text-ctu tabular-nums">${formatoMoneda(montoCredito)}</td></tr>
                     <tr><td class="py-2 px-3.5 font-semibold text-slate-800">+ Enganche del Cliente</td><td class="py-2 px-3.5 text-right font-semibold text-slate-800 tabular-nums">${engancheCliente > 0 ? '+' : ''}${formatoMoneda(engancheCliente)}</td></tr>
-                    <tr><td class="py-2 px-3.5 font-bold text-slate-900">- Gastos Notariales Estimados (${etiquetaPctNotarial})</td><td class="py-2 px-3.5 text-right font-bold text-slate-900 tabular-nums">-${formatoMoneda(notariales)}</td></tr>
+                    <tr><td class="py-2 px-3.5 font-bold text-slate-900">- Gastos Notariales Estimados (${txtPctNotarial})</td><td class="py-2 px-3.5 text-right font-bold text-slate-900 tabular-nums">-${formatoMoneda(notariales)}</td></tr>
                     <tr><td class="py-2 px-3.5">- Comisión por Apertura</td><td class="py-2 px-3.5 text-right tabular-nums">${formatoMoneda(comApertura)}</td></tr>
                     <tr><td class="py-2 px-3.5 font-bold text-slate-900">- Gastos de Investigación / Aprobación</td><td class="py-2 px-3.5 text-right font-bold text-slate-900 tabular-nums">-${formatoMoneda(investigacion)}</td></tr>
                     <tr class="bg-blue-50/70"><td class="py-2 px-3.5 font-extrabold text-ctu">= Crédito Neto Aplicado a Vivienda</td><td class="py-2 px-3.5 text-right font-extrabold text-ctu tabular-nums">${formatoMoneda(creditoNeto)}</td></tr>
