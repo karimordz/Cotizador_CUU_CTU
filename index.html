@@ -887,11 +887,6 @@
             return est === 'DISPONIBLE' || est === 'APARTADA' || est === 'EN CREDITO';
         }
 
-        function esModeloDuplex(modelo) {
-            const m = String(modelo || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-            return m.includes('VALENCIA') || m.includes('SEVILLA') || m.includes('DUPLEX');
-        }
-
         function estiloSemaforo(est) {
             const e = normalizarEstatus(est);
             if (e === 'NO DISPONIBLE') return { fill: '#94a3b8', stroke: '#475569', text: '#ffffff', label: 'No Disponible' };
@@ -2124,8 +2119,8 @@
             const av = Number(avaluoFinal) || 0;
             // Regla exclusiva en esquema Bancario para modelos Dúplex: avalúo de $5,000
             if (institucion !== 'Infonavit' && esDuplex) {
-        function calcularCostoAvaluoPorInstitucion(institucion, avaluoFinal) {
-            const av = Number(avaluoFinal) || 0;
+                return 5000;
+            }
             if (institucion === 'Banorte' || institucion === 'Banorte Desarrollo Fuerte') {
                 // Fuente oficial Banorte Desarrollador Fuerte: $5,800 con IVA
                 if (av <= 1500000) return 4500;
@@ -2133,8 +2128,18 @@
                 return 5800;
             }
             if (institucion === 'BBVA') {
-                // Fórmula oficial Simulador BBVA: (3 al millar sobre avalúo * 1.16 IVA) + $450 gastos admin
-                return av > 0 ? round2((av * 0.003 * 1.16) + 450) : 0;
+                // Tabulador oficial BBVA (=BUSCARV(E27,$D$476:$F$485,3))
+                if (av <= 0) return 0;
+                if (av <= 500000) return 2500;
+                if (av <= 1000000) return 3700;
+                if (av <= 1500000) return 5000;
+                if (av <= 2000000) return 6600;
+                if (av <= 3000000) return 8500;
+                if (av <= 4000000) return 11200;
+                if (av <= 6000000) return 14500;
+                if (av <= 10000000) return 20000;
+                if (av <= 15000000) return 30000;
+                return 45000;
             }
             if (institucion === 'Hipoteca Santander') {
                 // Fuente oficial Santander_Simulador_Desarrollo_Hipoteca_Santander.pdf ($7,469 sobre $2,715,828 = 2.75 al millar)
@@ -2297,7 +2302,7 @@
             const prog = document.getElementById('programa-banco')?.value || 'Tradicional';
             const valInput = parseFloat(document.getElementById('valor-captura')?.value);
             const numPart = parseInt(document.getElementById('participantes')?.value || '1', 10) || 1;
-            const aforoDefault = obtenerAforoMaximoPermitido(inst, prog);
+            const aforoDefault = obtenerAforoMaximoPermitido(institucion, prog);
             let aforoReal = aforoDefault;
 
             if (tipo === 'aforo') {
@@ -2305,8 +2310,6 @@
             } else if (!isNaN(modIdx) && modelosActuales[modIdx]) {
                 const v = modelosActuales[modIdx];
                 const av = obtenerValorAvaluoFinalUnidad(v);
-                const esDuplex = esModeloDuplex(v.mod);
-                const pctNotarial = esDuplex ? 0.075 : 0.07;
                 const bonoMes = round2(Number(v.descuento) || 0);
                 const impUnidad = round2(Number(v.impulso) || 0);
                 const impAplicado = (document.getElementById('incluir-impulso')?.value === 'si' && impUnidad > 0) ? impUnidad : 0;
@@ -2321,10 +2324,10 @@
                     valorCaptura: valInput,
                     avaluoFinal: av,
                     precioFinalVenta,
-                    notariales: round2(av * pctNotarial),
+                    notariales: round2(av * 0.07),
                     investigacion: invEst,
                     comApertura: 0,
-                    avaluoGasto: esDuplex ? 5000 : calcularCostoAvaluoPorInstitucion(inst, av),
+                    avaluoGasto: calcularCostoAvaluoPorInstitucion(inst, av),
                     apartado: 10000,
                     cofinavitNeto: cofiNeto
                 });
@@ -2418,11 +2421,8 @@
 
                 const tipo = document.getElementById('tipo-captura')?.value || 'aforo';
                 const valInput = parseFloat(document.getElementById('valor-captura')?.value);
-                const esDuplex = esModeloDuplex(v.mod);
-                const pctNotarial = esDuplex ? 0.075 : 0.07;
-                const txtPctNotarial = esDuplex ? '7.5%' : '7%';
-                const notariales = round2(avaluoFinal * pctNotarial);
-                const avaluoGasto = esDuplex ? 5000 : calcularCostoAvaluoPorInstitucion(institucion, avaluoFinal);
+                const notariales = round2(avaluoFinal * 0.07);
+                const avaluoGasto = calcularCostoAvaluoPorInstitucion(institucion, avaluoFinal);
                 const investigacion = institucion === 'BBVA' ? round2(780 * numPart) : ((institucion === 'Banorte' || institucion === 'Banorte Desarrollo Fuerte') ? 750 : 0);
                 const comApertura = 0;
                 const cofinavitNeto = prog === 'Cofinavit' ? round2(parseFloat(document.getElementById('credito-cofinavit-neto')?.value) || 0) : 0;
@@ -2547,7 +2547,7 @@
                     <tr><td class="py-2 px-3.5 font-semibold text-emerald-700">Plusvalía al Escriturar</td><td class="py-2 px-3.5 text-right font-bold text-emerald-700 tabular-nums">${plusvalia > 0 ? '+' : ''}${formatoMoneda(plusvalia)}</td></tr>
                     <tr class="bg-slate-50"><td class="py-2 px-3.5 font-bold text-ctu">Crédito a Solicitar (${aforoPrint.toFixed(2)}% Aforo)</td><td class="py-2 px-3.5 text-right font-bold text-ctu tabular-nums">${formatoMoneda(montoCredito)}</td></tr>
                     <tr><td class="py-2 px-3.5 font-semibold text-slate-800">+ Enganche del Cliente</td><td class="py-2 px-3.5 text-right font-semibold text-slate-800 tabular-nums">${engancheCliente > 0 ? '+' : ''}${formatoMoneda(engancheCliente)}</td></tr>
-                    <tr><td class="py-2 px-3.5 font-bold text-slate-900">- Gastos Notariales Estimados (${txtPctNotarial})</td><td class="py-2 px-3.5 text-right font-bold text-slate-900 tabular-nums">-${formatoMoneda(notariales)}</td></tr>
+                    <tr><td class="py-2 px-3.5 font-bold text-slate-900">- Gastos Notariales Estimados (7%)</td><td class="py-2 px-3.5 text-right font-bold text-slate-900 tabular-nums">-${formatoMoneda(notariales)}</td></tr>
                     <tr><td class="py-2 px-3.5">- Comisión por Apertura</td><td class="py-2 px-3.5 text-right tabular-nums">${formatoMoneda(comApertura)}</td></tr>
                     <tr><td class="py-2 px-3.5 font-bold text-slate-900">- Gastos de Investigación / Aprobación</td><td class="py-2 px-3.5 text-right font-bold text-slate-900 tabular-nums">-${formatoMoneda(investigacion)}</td></tr>
                     <tr class="bg-blue-50/70"><td class="py-2 px-3.5 font-extrabold text-ctu">= Crédito Neto Aplicado a Vivienda</td><td class="py-2 px-3.5 text-right font-extrabold text-ctu tabular-nums">${formatoMoneda(creditoNeto)}</td></tr>
