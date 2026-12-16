@@ -630,6 +630,8 @@
                                     <th class="py-2.5 px-3">Modelo</th>
                                     <th class="py-2.5 px-3 text-right">Precio Venta</th>
                                     <th class="py-2.5 px-3 text-center">Estatus</th>
+                                    <th class="py-2.5 px-3 text-center">Asesor</th>
+                                    <th class="py-2.5 px-3 text-center">Crédito</th>
                                     <th class="py-2.5 px-3 text-right">Bono del Mes ($)</th>
                                     <th class="py-2.5 px-3 text-right">Impulso Mes ($)</th>
                                 </tr>
@@ -885,6 +887,11 @@
         function esCotizable(estatus) {
             const est = normalizarEstatus(estatus);
             return est === 'DISPONIBLE' || est === 'APARTADA' || est === 'EN CREDITO';
+        }
+
+        function esModeloDuplex(modelo) {
+            const m = String(modelo || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            return m.includes('VALENCIA') || m.includes('SEVILLA') || m.includes('DUPLEX');
         }
 
         function estiloSemaforo(est) {
@@ -2302,7 +2309,7 @@
             const prog = document.getElementById('programa-banco')?.value || 'Tradicional';
             const valInput = parseFloat(document.getElementById('valor-captura')?.value);
             const numPart = parseInt(document.getElementById('participantes')?.value || '1', 10) || 1;
-            const aforoDefault = obtenerAforoMaximoPermitido(institucion, prog);
+            const aforoDefault = obtenerAforoMaximoPermitido(inst, prog);
             let aforoReal = aforoDefault;
 
             if (tipo === 'aforo') {
@@ -2310,6 +2317,8 @@
             } else if (!isNaN(modIdx) && modelosActuales[modIdx]) {
                 const v = modelosActuales[modIdx];
                 const av = obtenerValorAvaluoFinalUnidad(v);
+                const esDuplex = esModeloDuplex(v.mod);
+                const pctNotarial = esDuplex ? 0.075 : 0.07;
                 const bonoMes = round2(Number(v.descuento) || 0);
                 const impUnidad = round2(Number(v.impulso) || 0);
                 const impAplicado = (document.getElementById('incluir-impulso')?.value === 'si' && impUnidad > 0) ? impUnidad : 0;
@@ -2324,10 +2333,10 @@
                     valorCaptura: valInput,
                     avaluoFinal: av,
                     precioFinalVenta,
-                    notariales: round2(av * 0.07),
+                    notariales: round2(av * pctNotarial),
                     investigacion: invEst,
                     comApertura: 0,
-                    avaluoGasto: calcularCostoAvaluoPorInstitucion(inst, av),
+                    avaluoGasto: esDuplex ? 5000 : calcularCostoAvaluoPorInstitucion(inst, av),
                     apartado: 10000,
                     cofinavitNeto: cofiNeto
                 });
@@ -2421,8 +2430,11 @@
 
                 const tipo = document.getElementById('tipo-captura')?.value || 'aforo';
                 const valInput = parseFloat(document.getElementById('valor-captura')?.value);
-                const notariales = round2(avaluoFinal * 0.07);
-                const avaluoGasto = calcularCostoAvaluoPorInstitucion(institucion, avaluoFinal);
+                const esDuplex = esModeloDuplex(v.mod);
+                const pctNotarial = esDuplex ? 0.075 : 0.07;
+                const txtPctNotarial = esDuplex ? '7.5%' : '7%';
+                const notariales = round2(avaluoFinal * pctNotarial);
+                const avaluoGasto = esDuplex ? 5000 : calcularCostoAvaluoPorInstitucion(institucion, avaluoFinal);
                 const investigacion = institucion === 'BBVA' ? round2(780 * numPart) : ((institucion === 'Banorte' || institucion === 'Banorte Desarrollo Fuerte') ? 750 : 0);
                 const comApertura = 0;
                 const cofinavitNeto = prog === 'Cofinavit' ? round2(parseFloat(document.getElementById('credito-cofinavit-neto')?.value) || 0) : 0;
@@ -2547,7 +2559,7 @@
                     <tr><td class="py-2 px-3.5 font-semibold text-emerald-700">Plusvalía al Escriturar</td><td class="py-2 px-3.5 text-right font-bold text-emerald-700 tabular-nums">${plusvalia > 0 ? '+' : ''}${formatoMoneda(plusvalia)}</td></tr>
                     <tr class="bg-slate-50"><td class="py-2 px-3.5 font-bold text-ctu">Crédito a Solicitar (${aforoPrint.toFixed(2)}% Aforo)</td><td class="py-2 px-3.5 text-right font-bold text-ctu tabular-nums">${formatoMoneda(montoCredito)}</td></tr>
                     <tr><td class="py-2 px-3.5 font-semibold text-slate-800">+ Enganche del Cliente</td><td class="py-2 px-3.5 text-right font-semibold text-slate-800 tabular-nums">${engancheCliente > 0 ? '+' : ''}${formatoMoneda(engancheCliente)}</td></tr>
-                    <tr><td class="py-2 px-3.5 font-bold text-slate-900">- Gastos Notariales Estimados (7%)</td><td class="py-2 px-3.5 text-right font-bold text-slate-900 tabular-nums">-${formatoMoneda(notariales)}</td></tr>
+                    <tr><td class="py-2 px-3.5 font-bold text-slate-900">- Gastos Notariales Estimados (${txtPctNotarial})</td><td class="py-2 px-3.5 text-right font-bold text-slate-900 tabular-nums">-${formatoMoneda(notariales)}</td></tr>
                     <tr><td class="py-2 px-3.5">- Comisión por Apertura</td><td class="py-2 px-3.5 text-right tabular-nums">${formatoMoneda(comApertura)}</td></tr>
                     <tr><td class="py-2 px-3.5 font-bold text-slate-900">- Gastos de Investigación / Aprobación</td><td class="py-2 px-3.5 text-right font-bold text-slate-900 tabular-nums">-${formatoMoneda(investigacion)}</td></tr>
                     <tr class="bg-blue-50/70"><td class="py-2 px-3.5 font-extrabold text-ctu">= Crédito Neto Aplicado a Vivienda</td><td class="py-2 px-3.5 text-right font-extrabold text-ctu tabular-nums">${formatoMoneda(creditoNeto)}</td></tr>
@@ -2790,6 +2802,26 @@
             renderTablaAdmin();
         }
 
+        function obtenerCatalogosAsesorYCredito() {
+            const asesoresSet = new Set(['Ninguno']);
+            const creditosSet = new Set(['Ninguno']);
+            inventarioBD.forEach(u => {
+                const v = String(u.vendedor || '').trim();
+                const f = String(u.financiamiento || '').trim();
+                if (v && v.toUpperCase() !== 'NINGUNO') asesoresSet.add(v);
+                if (f && f.toUpperCase() !== 'NINGUNO') creditosSet.add(f);
+            });
+            const ordenar = (arr) => arr.sort((a, b) => {
+                if (a === 'Ninguno') return -1;
+                if (b === 'Ninguno') return 1;
+                return a.localeCompare(b, 'es', { sensitivity: 'base' });
+            });
+            return {
+                asesores: ordenar(Array.from(asesoresSet)),
+                creditos: ordenar(Array.from(creditosSet))
+            };
+        }
+
         function renderTablaAdmin() {
             const tbody = document.getElementById('tabla-admin-body');
             if (!tbody) return;
@@ -2805,12 +2837,18 @@
                 });
 
             if (!filas.length) {
-                tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400 font-semibold">No hay ubicaciones para el filtro seleccionado.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400 font-semibold">No hay ubicaciones para el filtro seleccionado.</td></tr>`;
                 return;
             }
 
+            const { asesores, creditos } = obtenerCatalogosAsesorYCredito();
+
             tbody.innerHTML = filas.map(({ u, idx }) => {
                 const est = normalizarEstatus(u.estatus);
+                const asesorActual = String(u.vendedor || 'Ninguno').trim() || 'Ninguno';
+                const creditoActual = String(u.financiamiento || 'Ninguno').trim() || 'Ninguno';
+                const listaAsesoresFila = asesores.includes(asesorActual) ? asesores : [...asesores, asesorActual];
+                const listaCreditosFila = creditos.includes(creditoActual) ? creditos : [...creditos, creditoActual];
                 const bonoVal = Number(u.descuento) || 0;
                 const impVal = Number(u.impulso) || 0;
                 return `
@@ -2829,6 +2867,16 @@
                                 <option value="VENDIDA" ${est === 'VENDIDA' ? 'selected' : ''}>🟩 Vendida</option>
                             </select>
                         </td>
+                        <td class="py-2 px-3 text-center">
+                            <select onchange="cambiarMetaUnidad(${idx}, 'vendedor', this.value)" class="p-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800 max-w-[145px]">
+                                ${listaAsesoresFila.map(a => `<option value="${a.replace(/"/g, '&quot;')}" ${a === asesorActual ? 'selected' : ''}>${a}</option>`).join('')}
+                            </select>
+                        </td>
+                        <td class="py-2 px-3 text-center">
+                            <select onchange="cambiarMetaUnidad(${idx}, 'financiamiento', this.value)" class="p-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800 max-w-[140px]">
+                                ${listaCreditosFila.map(c => `<option value="${c.replace(/"/g, '&quot;')}" ${c === creditoActual ? 'selected' : ''}>${c}</option>`).join('')}
+                            </select>
+                        </td>
                         <td class="py-2 px-3 text-right">
                             <input type="number" step="any" min="0" value="${bonoVal}" onchange="cambiarPromoUnidad(${idx}, 'descuento', this.value)" class="w-28 p-1.5 text-right rounded-lg border border-sky-300 bg-sky-50/40 text-xs font-extrabold text-sky-800 tabular-nums" title="Editar Bono del Mes ($)">
                         </td>
@@ -2840,36 +2888,35 @@
             }).join('');
         }
 
-        async function cambiarPromoUnidad(idx, campo, nuevoValor) {
+        async function cambiarMetaUnidad(idx, campo, nuevoValor) {
             const u = inventarioBD[idx];
             if (!u) return;
-            const monto = Math.max(0, round2(parseFloat(nuevoValor) || 0));
-            u[campo] = monto;
+            const valLimpio = String(nuevoValor || 'Ninguno').trim() || 'Ninguno';
+            u[campo] = valLimpio;
             guardarCacheInventario();
-            poblarFraccionamientos();
             if (!document.getElementById('vista-mapa').classList.contains('hidden')) renderMapa();
 
-            const etiquetaCampo = campo === 'descuento' ? 'Bono del Mes' : 'Impulso Mes';
+            const etiquetaCampo = campo === 'vendedor' ? 'Asesor' : 'Crédito';
             const urlApp = (document.getElementById('url-apps-script')?.value || DEFAULT_APPS_SCRIPT_URL).trim();
 
             if (urlApp && urlApp.includes('/exec')) {
                 const resp = await enviarViaJSONP(urlApp, {
-                    action: 'updatePromo',
+                    action: 'updateMeta',
                     fracc: u.fracc,
                     mza: String(u.mza),
                     lote: String(u.lote),
-                    descuento: String(Number(u.descuento) || 0),
-                    impulso: String(Number(u.impulso) || 0)
+                    vendedor: String(u.vendedor || 'Ninguno'),
+                    financiamiento: String(u.financiamiento || 'Ninguno')
                 });
                 if (resp && resp.ok) {
                     document.getElementById('aviso-apps-script-version')?.classList.add('hidden');
-                    mostrarToast(`✅ ${etiquetaCampo} actualizado en Sheets: M${u.mza} L${u.lote} → ${formatoMoneda(monto)}`, 'ok');
+                    mostrarToast(`✅ ${etiquetaCampo} actualizado en Sheets: M${u.mza} L${u.lote} → ${valLimpio}`, 'ok');
                 } else {
                     document.getElementById('aviso-apps-script-version')?.classList.remove('hidden');
-                    mostrarToast(`${etiquetaCampo} M${u.mza} L${u.lote} → ${formatoMoneda(monto)} (guardado local; actualiza Nueva Versión en Apps Script)`, 'warn');
+                    mostrarToast(`${etiquetaCampo} M${u.mza} L${u.lote} → ${valLimpio} (guardado local; actualiza Nueva Versión en Apps Script)`, 'warn');
                 }
             } else {
-                mostrarToast(`${etiquetaCampo} M${u.mza} L${u.lote} → ${formatoMoneda(monto)} (guardado local)`, 'info');
+                mostrarToast(`${etiquetaCampo} M${u.mza} L${u.lote} → ${valLimpio} (guardado local)`, 'info');
             }
         }
 
@@ -2955,6 +3002,8 @@
                     mza: String(u.mza),
                     lote: String(u.lote),
                     estatus: etiquetasSheet[normalizarEstatus(u.estatus)] || normalizarEstatus(u.estatus),
+                    vendedor: String(u.vendedor || 'Ninguno'),
+                    financiamiento: String(u.financiamiento || 'Ninguno'),
                     descuento: Number(u.descuento) || 0,
                     impulso: Number(u.impulso) || 0
                 }));
@@ -3210,15 +3259,17 @@
   return s;
 }
 
-function responderJSONoJSONP(dataObj, callbackName) {
-  var json = JSON.stringify(dataObj);
-  if (callbackName) {
-    return ContentService.createTextOutput(callbackName + '(' + json + ');').setMimeType(ContentService.MimeType.JAVASCRIPT);
+function responderJSONoJSONP(obj, callback) {
+  var json = JSON.stringify(obj);
+  if (callback) {
+    return ContentService.createTextOutput(callback + '(' + json + ');')
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
   }
-  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(json)
+    .setMimeType(ContentService.MimeType.JSON);
 }
 
-function actualizarFilaSheet(sheet, fracc, mza, lote, estatus, descuento, impulso) {
+function actualizarFilaSheet(sheet, fracc, mza, lote, estatus, descuento, impulso, vendedor, financiamiento) {
   var data = sheet.getDataRange().getValues();
   var headers = data[0].map(function(h){ return String(h).toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, ''); });
   var iFracc = headers.findIndex(function(h){ return h.indexOf('fracc') !== -1; });
@@ -3227,6 +3278,8 @@ function actualizarFilaSheet(sheet, fracc, mza, lote, estatus, descuento, impuls
   var iEst = headers.findIndex(function(h){ return h.indexOf('estatus') !== -1 || h.indexOf('disponib') !== -1; });
   var iDesc = headers.findIndex(function(h){ return h.indexOf('pricing') !== -1 || h.indexOf('descuento') !== -1 || h.indexOf('bono') !== -1; });
   var iImp = headers.findIndex(function(h){ return h.indexOf('impulso') !== -1; });
+  var iVend = headers.findIndex(function(h){ return h.indexOf('vendedor') !== -1 || h.indexOf('asesor') !== -1; });
+  var iFin = headers.findIndex(function(h){ return h.indexOf('financiamiento') !== -1 || h.indexOf('credito') !== -1; });
   if (iEst === -1) iEst = headers.length - 1;
   var targetFracc = homologarFraccGS(fracc);
   var targetMza = String(mza || '').trim();
@@ -3245,6 +3298,12 @@ function actualizarFilaSheet(sheet, fracc, mza, lote, estatus, descuento, impuls
       if (iImp !== -1 && impulso !== null && impulso !== undefined && impulso !== '') {
         sheet.getRange(i + 1, iImp + 1).setValue(Number(impulso) || 0);
       }
+      if (iVend !== -1 && vendedor !== null && vendedor !== undefined && vendedor !== '') {
+        sheet.getRange(i + 1, iVend + 1).setValue(String(vendedor).trim());
+      }
+      if (iFin !== -1 && financiamiento !== null && financiamiento !== undefined && financiamiento !== '') {
+        sheet.getRange(i + 1, iFin + 1).setValue(String(financiamiento).trim());
+      }
       SpreadsheetApp.flush();
       return true;
     }
@@ -3257,18 +3316,22 @@ function doGet(e) {
   var params = (e && e.parameter) ? e.parameter : {};
   var cb = params.callback || '';
   if (params.action === 'updateStatus') {
-    var ok = actualizarFilaSheet(sheet, params.fracc, params.mza, params.lote, params.estatus, null, null);
+    var ok = actualizarFilaSheet(sheet, params.fracc, params.mza, params.lote, params.estatus, null, null, null, null);
     return responderJSONoJSONP({ ok: ok, updated: params.lote, estatus: params.estatus }, cb);
   }
   if (params.action === 'updatePromo') {
-    var okPromo = actualizarFilaSheet(sheet, params.fracc, params.mza, params.lote, null, params.descuento, params.impulso);
+    var okPromo = actualizarFilaSheet(sheet, params.fracc, params.mza, params.lote, null, params.descuento, params.impulso, null, null);
     return responderJSONoJSONP({ ok: okPromo, updated: params.lote }, cb);
+  }
+  if (params.action === 'updateMeta') {
+    var okMeta = actualizarFilaSheet(sheet, params.fracc, params.mza, params.lote, null, null, null, params.vendedor, params.financiamiento);
+    return responderJSONoJSONP({ ok: okMeta, updated: params.lote }, cb);
   }
   if (params.action === 'syncAllStatus' && params.items) {
     var lista = JSON.parse(params.items);
     if (Array.isArray(lista)) {
       lista.forEach(function(it) {
-        actualizarFilaSheet(sheet, it.fracc, it.mza, it.lote, it.estatus, it.descuento, it.impulso);
+        actualizarFilaSheet(sheet, it.fracc, it.mza, it.lote, it.estatus, it.descuento, it.impulso, it.vendedor, it.financiamiento);
       });
     }
     return responderJSONoJSONP({ ok: true }, cb);
@@ -3289,11 +3352,11 @@ function doPost(e) {
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
   if (body.action === 'syncAllStatus' && Array.isArray(body.items)) {
     body.items.forEach(function(it) {
-      actualizarFilaSheet(sheet, it.fracc, it.mza, it.lote, it.estatus, it.descuento, it.impulso);
+      actualizarFilaSheet(sheet, it.fracc, it.mza, it.lote, it.estatus, it.descuento, it.impulso, it.vendedor, it.financiamiento);
     });
     return responderJSONoJSONP({ ok: true }, '');
   }
-  var ok = actualizarFilaSheet(sheet, body.fracc, body.mza, body.lote, body.estatus, body.descuento, body.impulso);
+  var ok = actualizarFilaSheet(sheet, body.fracc, body.mza, body.lote, body.estatus, body.descuento, body.impulso, body.vendedor, body.financiamiento);
   return responderJSONoJSONP({ ok: ok }, '');
 }`;
             const ta = document.createElement('textarea');
