@@ -92,7 +92,7 @@
             position: fixed;
             pointer-events: none;
             z-index: 60;
-            transition: opacity 0.12s ease;
+            display: none !important;
         }
 
         .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -111,13 +111,17 @@
     <!-- ========================================================= -->
     <!-- PANTALLA DE INICIO (IMAGEN ORIGINAL + ZONAS INTERACTIVAS) -->
     <!-- ========================================================= -->
-    <div id="pantalla-inicio-ctu" class="fixed inset-0 z-50 bg-[#0b1929] flex items-center justify-center p-0 sm:p-4 overflow-y-auto">
-        <div class="relative w-full max-w-[680px] aspect-square mx-auto shadow-2xl select-none overflow-hidden sm:rounded-2xl bg-[#f7f4ec]">
+    <div id="pantalla-inicio-ctu" class="fixed inset-0 z-50 bg-[#0b1929] flex items-center justify-center p-0 sm:p-2 overflow-hidden">
+        <!-- Fondo ambiental difuminado para evitar bordes vacíos en escritorio y móvil -->
+        <img src="imagen_inicio_cotizaor_casas.jpeg" alt="" aria-hidden="true" class="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-55 pointer-events-none select-none">
+        <div class="absolute inset-0 bg-[#0b1929]/30 pointer-events-none"></div>
+
+        <div class="relative z-10 w-full sm:w-[min(96vw,96vh)] aspect-square mx-auto shadow-2xl select-none overflow-hidden sm:rounded-2xl bg-[#f7f4ec]">
             <img id="img-inicio-ctu" src="imagen_inicio_cotizaor_casas.jpeg" alt="Accede a tu área de trabajo - CTU" class="w-full h-full object-cover block pointer-events-none">
 
             <!-- Frase motivacional diaria bajo "ACCEDE A TU ÁREA DE TRABAJO" -->
-            <div class="absolute left-[10%] right-[10%] top-[53.2%] flex items-center justify-center text-center pointer-events-none">
-                <p id="frase-motivacional-dia" class="text-[10px] sm:text-xs font-semibold italic text-[#1C3755]/90 leading-snug bg-[#f7f4ec]/80 px-2.5 py-0.5 rounded-full backdrop-blur-[1px]"></p>
+            <div class="absolute left-[8%] right-[8%] top-[53.2%] flex items-center justify-center text-center pointer-events-none">
+                <p id="frase-motivacional-dia" class="text-[10px] sm:text-xs md:text-sm font-semibold italic text-[#1C3755]/90 leading-snug bg-[#f7f4ec]/80 px-3 py-0.5 rounded-full backdrop-blur-[1px]"></p>
             </div>
 
             <!-- Zona: Acceso Admin. (esquina superior derecha) -->
@@ -1971,45 +1975,8 @@
         }
 
         function mostrarTooltipMapa(ev, fracc, mza, lote, modFallback) {
-            const tt = document.getElementById('mapa-tooltip');
-            if (!tt) return;
-            const u = buscarEnInventario(fracc, mza, lote);
-            if (u) {
-                const estNorm = normalizarEstatus(u.estatus);
-                const st = estiloSemaforo(estNorm);
-                const imp = Number(u.impulso) || 0;
-                const tipoFin = (u.financiamiento && String(u.financiamiento).trim().toUpperCase() !== 'NINGUNO') ? String(u.financiamiento).trim() : 'N/A';
-
-                if (estNorm === 'FIRMADA') {
-                    tt.innerHTML = `
-                        <div class="font-black text-[#D2983C] text-[11px] uppercase">${u.fracc} M${u.mza} L${u.lote}</div>
-                        <div class="font-extrabold text-sm text-white mt-0.5">${u.mod}</div>
-                        <div class="text-[11px] text-emerald-300 font-bold mt-1">${st.label} / ${tipoFin}</div>
-                    `;
-                } else {
-                    tt.innerHTML = `
-                        <div class="font-black text-[#D2983C] text-[11px] uppercase">${u.fracc} · M${u.mza} L${u.lote}</div>
-                        <div class="font-extrabold text-sm text-white mt-0.5">${u.mod} <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/15 ml-1">${st.label}</span></div>
-                        <div class="text-[11px] text-slate-300 mt-1">Const: ${u.m2const} m² · Terreno: ${u.m2terr} m²</div>
-                        <div class="text-[11px] text-white font-bold mt-1">Precio Venta: ${formatoMoneda(u.precioTotal)}</div>
-                        ${u.descuento > 0 ? `<div class="text-[11px] text-sky-300 font-bold">Bono del Mes: -${formatoMoneda(u.descuento)}</div>` : ''}
-                        ${imp > 0 ? `<div class="text-[11px] text-emerald-300 font-bold">Impulso Mes: -${formatoMoneda(imp)}</div>` : ''}
-                    `;
-                }
-            } else {
-                const mzaLabel = String(mza).split('-')[0];
-                const esOfic = modFallback === 'OFICINA DE VENTAS';
-                tt.innerHTML = `
-                    <div class="font-black ${esOfic ? 'text-[#D2983C]' : 'text-emerald-300'} text-[11px] uppercase">${fracc} M${mzaLabel} L${lote}</div>
-                    <div class="font-extrabold text-sm text-white mt-0.5">${modFallback || 'Vivienda'}</div>
-                    <div class="text-[11px] ${esOfic ? 'text-rose-300' : 'text-emerald-300'} font-bold mt-1">${esOfic ? 'Caseta Comercial' : 'Vendida'}</div>
-                `;
-            }
-            tt.classList.remove('hidden');
-            const x = Math.min(window.innerWidth - 260, ev.clientX + 14);
-            const y = Math.min(window.innerHeight - 140, ev.clientY + 14);
-            tt.style.left = `${x}px`;
-            tt.style.top = `${y}px`;
+            // Deshabilitado: se conserva únicamente la nueva tarjeta flotante clara (#tarjeta-flotante-lote)
+            ocultarTooltipMapa();
         }
 
         function ocultarTooltipMapa() {
