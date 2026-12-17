@@ -100,13 +100,47 @@
 
         @media print {
             body { background: #fff !important; }
-            header, nav, #vista-mapa, #vista-admin, #panel-formulario, #barra-acciones-pdf, #toast-container { display: none !important; }
+            #pantalla-inicio-ctu, #tarjeta-flotante-lote, header, nav, #vista-mapa, #vista-admin, #panel-formulario, #barra-acciones-pdf, #toast-container { display: none !important; }
             #reporte-pdf-wrapper { display: block !important; box-shadow: none !important; border: none !important; margin: 0 !important; padding: 0 !important; }
             #reporte-pdf-hoja { box-shadow: none !important; border: none !important; margin: 0 auto !important; padding: 14px 20px !important; }
         }
     </style>
 </head>
 <body class="min-h-screen flex flex-col">
+
+    <!-- ========================================================= -->
+    <!-- PANTALLA DE INICIO (IMAGEN ORIGINAL + ZONAS INTERACTIVAS) -->
+    <!-- ========================================================= -->
+    <div id="pantalla-inicio-ctu" class="fixed inset-0 z-50 bg-[#0b1929] flex items-center justify-center p-0 sm:p-4 overflow-y-auto">
+        <div class="relative w-full max-w-[680px] aspect-square mx-auto shadow-2xl select-none overflow-hidden sm:rounded-2xl bg-[#f7f4ec]">
+            <img id="img-inicio-ctu" src="imagen_inicio_cotizaor_casas.jpeg" alt="Accede a tu área de trabajo - CTU" class="w-full h-full object-cover block pointer-events-none">
+
+            <!-- Frase motivacional diaria bajo "ACCEDE A TU ÁREA DE TRABAJO" -->
+            <div class="absolute left-[10%] right-[10%] top-[53.2%] flex items-center justify-center text-center pointer-events-none">
+                <p id="frase-motivacional-dia" class="text-[10px] sm:text-xs font-semibold italic text-[#1C3755]/90 leading-snug bg-[#f7f4ec]/80 px-2.5 py-0.5 rounded-full backdrop-blur-[1px]"></p>
+            </div>
+
+            <!-- Zona: Acceso Admin. (esquina superior derecha) -->
+            <button type="button" onclick="entrarDesdeInicio('admin')" aria-label="Acceso Admin" title="Acceso Admin."
+                class="absolute top-[4.5%] right-[19%] w-[21%] h-[5.5%] rounded-lg cursor-pointer bg-transparent hover:bg-white/15 active:bg-white/25 transition"></button>
+
+            <!-- Zona: Botón HOGAR -->
+            <button type="button" onclick="entrarDesdeInicio('hogar')" aria-label="Hogar - Cotizador" title="Ir al Cotizador"
+                class="absolute top-[60%] left-[29%] w-[42%] h-[10.5%] rounded-full cursor-pointer bg-transparent hover:bg-white/10 active:bg-white/20 transition"></button>
+
+            <!-- Zona: Botón RESIDENCIAL (Deshabilitado) -->
+            <button type="button" disabled aria-disabled="true" aria-label="Residencial - En construcción" title="En construcción"
+                class="absolute top-[72.2%] left-[29%] w-[42%] h-[10.5%] rounded-full cursor-not-allowed bg-transparent"></button>
+
+            <!-- Zona: Botón Sembrado -->
+            <button type="button" onclick="entrarDesdeInicio('sembrado')" aria-label="Sembrado" title="Ver Sembrados"
+                class="absolute bottom-[1.5%] left-[21%] w-[28.5%] h-[8.5%] rounded-lg cursor-pointer bg-transparent hover:bg-white/15 active:bg-white/25 transition"></button>
+
+            <!-- Zona: Botón Tarjetas -->
+            <button type="button" onclick="entrarDesdeInicio('tarjetas')" aria-label="Tarjetas" title="Ver Tarjetas informativas"
+                class="absolute bottom-[1.5%] left-[50.5%] w-[28.5%] h-[8.5%] rounded-lg cursor-pointer bg-transparent hover:bg-white/15 active:bg-white/25 transition"></button>
+        </div>
+    </div>
 
     <!-- BARRA SUPERIOR CORPORATIVA CTU -->
     <header class="bg-ctu text-white shadow-lg sticky top-0 z-40 border-b-2 border-[#D2983C]">
@@ -125,6 +159,9 @@
             </div>
 
             <nav class="flex items-center gap-1.5 sm:gap-2 bg-slate-900/35 p-1 rounded-xl border border-white/10">
+                <button type="button" onclick="mostrarPantallaInicio()" class="px-2.5 sm:px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition text-[#D2983C] hover:text-white hover:bg-white/10" title="Volver al inicio">
+                    🏠 Inicio
+                </button>
                 <button id="tab-btn-cotizador" onclick="cambiarTab('cotizador')" class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-white text-[#1C3755] shadow">
                     🧮 Cotizador
                 </button>
@@ -647,6 +684,26 @@
     <!-- Tooltip Flotante del Mapa -->
     <div id="mapa-tooltip" class="hidden bg-slate-900/95 text-white px-3.5 py-2.5 rounded-xl shadow-2xl border border-[#D2983C]/70 text-xs max-w-xs"></div>
 
+    <!-- Tarjeta Flotante de Ubicación (1 clic en modo Sembrado) -->
+    <div id="tarjeta-flotante-lote" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[2px] flex items-center justify-center p-4" onclick="cerrarTarjetaFlotanteLote()">
+        <div class="bg-white rounded-2xl shadow-2xl border-2 border-[#D2983C] max-w-sm w-full p-5 space-y-3" onclick="event.stopPropagation()">
+            <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                <div>
+                    <p id="tfl-fracc" class="text-[10px] font-black uppercase tracking-wider text-[#D2983C]"></p>
+                    <h4 id="tfl-titulo" class="text-lg font-black text-[#1C3755] leading-tight"></h4>
+                </div>
+                <button type="button" onclick="cerrarTarjetaFlotanteLote()" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-black text-xs">✕</button>
+            </div>
+            <div id="tfl-body" class="space-y-1.5 text-xs text-slate-700"></div>
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                <span class="text-[10px] font-semibold text-slate-400">Doble clic en el lote para simular</span>
+                <button type="button" id="tfl-btn-simular" class="hidden px-3.5 py-2 rounded-xl bg-ctu hover:bg-[#13273d] text-white font-bold text-xs shadow transition">
+                    Ir al Simulador →
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Contenedor de Toasts -->
     <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
 
@@ -836,6 +893,123 @@
         let adminDesbloqueado = false;
         let loteEditandoMapa = null;
         let ultimaCotizacionNombrePDF = 'Cotizacion_CTU.pdf';
+        let modoEntradaInicio = 'hogar';
+        let clickTimerLoteMapa = null;
+
+        const FRASES_MOTIVACIONALES_CTU = [
+            "Cada llamada y cada visita te acercan al próximo hogar entregado.",
+            "Tu actitud de servicio convierte una consulta en una gran decisión de vida.",
+            "Vender una casa es ayudar a una familia a construir su patrimonio.",
+            "La constancia diaria es la clave de los cierres extraordinarios.",
+            "Escucha primero, asesora con claridad y el cierre llega solo.",
+            "Hoy es un gran día para dar seguimiento y transformar prospectos en propietarios.",
+            "El equipo unido logra metas que nadie alcanza solo.",
+            "Cada detalle en tu atención hace la diferencia en la experiencia CTU.",
+            "No vendemos metros cuadrados, acompañamos sueños hechos realidad.",
+            "La disciplina hoy se refleja en tus resultados de fin de mes.",
+            "Una buena pregunta abre la puerta a una mejor solución financiera.",
+            "Confía en el producto, confía en tu asesoría y transmite esa seguridad.",
+            "El seguimiento oportuno es el puente entre el interés y la firma.",
+            "Convierte cada reto en una oportunidad para crecer como asesor.",
+            "La excelencia se construye en las pequeñas acciones de todos los días.",
+            "Tu energía positiva se siente desde el primer saludo.",
+            "Cada cliente merece una atención clara, honesta y profesional.",
+            "Hoy tienes una nueva oportunidad para superar tu mejor mes.",
+            "Las grandes metas se conquistan un paso y una cita a la vez.",
+            "El conocimiento del inventario te da la ventaja en cada conversación.",
+            "Haz que cada recorrido virtual o presencial sea una experiencia memorable.",
+            "La preparación genera confianza y la confianza genera cierres.",
+            "Avanza con enfoque: cada contacto bien atendido suma valor.",
+            "En CTU trabajamos en equipo para entregar hogares con orgullo.",
+            "Un 'no' de hoy puede ser un 'sí' con el seguimiento adecuado.",
+            "Tu profesionalismo es la mejor carta de presentación.",
+            "Enfócate en resolver las dudas del cliente y crearás relaciones duraderas.",
+            "La pasión por lo que haces se nota en cada cotización.",
+            "Celebra cada avance, ajusta la estrategia y sigue adelante.",
+            "Hoy es un excelente momento para cerrar una nueva historia de éxito.",
+            "Termina el día sabiendo que diste tu mejor esfuerzo por cada familia."
+        ];
+
+        function mostrarFraseMotivacionalDelDia() {
+            const el = document.getElementById('frase-motivacional-dia');
+            const dia = new Date().getDate();
+            const idx = (dia - 1) % FRASES_MOTIVACIONALES_CTU.length;
+            const texto = `“${FRASES_MOTIVACIONALES_CTU[idx]}”`;
+            if (el) el.textContent = texto;
+        }
+
+        function mostrarPantallaInicio() {
+            togglePanelPiePDF(false);
+            cerrarTarjetaFlotanteLote();
+            mostrarFraseMotivacionalDelDia();
+            document.getElementById('pantalla-inicio-ctu')?.classList.remove('hidden');
+        }
+
+        function entrarDesdeInicio(destino) {
+            modoEntradaInicio = destino;
+            document.getElementById('pantalla-inicio-ctu')?.classList.add('hidden');
+            if (destino === 'admin') {
+                cambiarTab('admin');
+            } else if (destino === 'hogar') {
+                cambiarTab('cotizador');
+            } else if (destino === 'sembrado') {
+                subvistaMapaActiva = 'mapa';
+                cambiarTab('mapa');
+                mostrarToast('1 clic para ver tarjeta flotante · Doble clic para ir al simulador.', 'info');
+            } else if (destino === 'tarjetas') {
+                subvistaMapaActiva = 'tarjetas';
+                cambiarTab('mapa');
+                mostrarToast('Vista Tarjetas (solo informativa).', 'info');
+            }
+        }
+
+        function cerrarTarjetaFlotanteLote() {
+            document.getElementById('tarjeta-flotante-lote')?.classList.add('hidden');
+        }
+
+        function abrirTarjetaFlotanteLote(u, fracc, mza, lote) {
+            const modal = document.getElementById('tarjeta-flotante-lote');
+            const elFracc = document.getElementById('tfl-fracc');
+            const elTitulo = document.getElementById('tfl-titulo');
+            const elBody = document.getElementById('tfl-body');
+            const btnSim = document.getElementById('tfl-btn-simular');
+            if (!modal || !elFracc || !elTitulo || !elBody || !btnSim) return;
+
+            if (u) {
+                const estNorm = normalizarEstatus(u.estatus);
+                const st = estiloSemaforo(estNorm);
+                const av = obtenerValorAvaluoFinalUnidad(u);
+                const desc = Number(u.descuento) || 0;
+                const imp = Number(u.impulso) || 0;
+                elFracc.textContent = `${TITULOS_OFICIALES[u.fracc] || u.fracc} · ${st.label}`;
+                elTitulo.textContent = `M${u.mza} L${u.lote} · ${u.mod}`;
+                elBody.innerHTML = `
+                    <div class="flex justify-between"><span>Construcción:</span><strong class="text-slate-900">${u.m2const} m²</strong></div>
+                    <div class="flex justify-between"><span>Terreno Real:</span><strong class="text-slate-900">${u.m2terr} m²</strong></div>
+                    <div class="flex justify-between"><span>Valor Avalúo:</span><strong class="text-slate-900">${formatoMoneda(av)}</strong></div>
+                    <div class="flex justify-between"><span>Precio Venta:</span><strong class="text-[#1C3755]">${formatoMoneda(u.precioTotal)}</strong></div>
+                    ${desc > 0 ? `<div class="flex justify-between text-sky-700 font-bold"><span>Bono del Mes:</span><span>-${formatoMoneda(desc)}</span></div>` : ''}
+                    ${imp > 0 ? `<div class="flex justify-between text-emerald-700 font-bold"><span>Impulso Mes:</span><span>-${formatoMoneda(imp)}</span></div>` : ''}
+                `;
+                if (esCotizable(u.estatus)) {
+                    btnSim.classList.remove('hidden');
+                    btnSim.onclick = () => {
+                        cerrarTarjetaFlotanteLote();
+                        modoEntradaInicio = 'hogar';
+                        cargarUnidadEnCotizador(u);
+                    };
+                } else {
+                    btnSim.classList.add('hidden');
+                }
+            } else {
+                const mzaLabel = String(mza).split('-')[0];
+                elFracc.textContent = `${TITULOS_OFICIALES[fracc] || fracc} · Vendida`;
+                elTitulo.textContent = `M${mzaLabel} L${lote}`;
+                elBody.innerHTML = `<p class="text-slate-500 font-semibold">Esta ubicación no se encuentra disponible para cotizar.</p>`;
+                btnSim.classList.add('hidden');
+            }
+            modal.classList.remove('hidden');
+        }
 
         // =========================================================================
         // 2. UTILIDADES GENERALES, SEMÁFORO Y NAVEGACIÓN
@@ -1781,7 +1955,7 @@
                     }
 
                     const fontSize = Math.min(9.5, Math.max(7, Math.min(l.w, l.h) * 0.34));
-                    lotesHTML += `<g ${rotAttr} class="lote-svg ${disp ? 'lote-disponible-pulse' : ''}" onclick="clicLoteMapa('${fraccMapaActivo}','${l.mza}','${l.lote}')" onmousemove="mostrarTooltipMapa(event,'${fraccMapaActivo}','${l.mza}','${l.lote}','${modeloReal}')" onmouseleave="ocultarTooltipMapa()">
+                    lotesHTML += `<g ${rotAttr} class="lote-svg ${disp ? 'lote-disponible-pulse' : ''}" onclick="clicLoteMapa('${fraccMapaActivo}','${l.mza}','${l.lote}')" ondblclick="dobleClicLoteMapa('${fraccMapaActivo}','${l.mza}','${l.lote}')" onmousemove="mostrarTooltipMapa(event,'${fraccMapaActivo}','${l.mza}','${l.lote}','${modeloReal}')" onmouseleave="ocultarTooltipMapa()">
                         <rect x="${l.x}" y="${l.y}" width="${l.w}" height="${l.h}" rx="3" fill="${l.excedente ? '#64748b' : terrenoFill}" stroke="${l.excedente ? '#D2983C' : terrenoStroke}" stroke-width="${l.excedente ? 1.4 : 1}"/>
                         ${casaShape}
                         <text x="${cx.toFixed(1)}" y="${(cy + fontSize * 0.35).toFixed(1)}" text-anchor="middle" fill="${st.text}" font-size="${fontSize.toFixed(1)}" font-weight="900">${l.lote}</text>
@@ -1858,11 +2032,32 @@
                 if (!u || !esCotizable(u.estatus)) return;
             }
 
+            if (modoEntradaInicio === 'sembrado') {
+                clearTimeout(clickTimerLoteMapa);
+                clickTimerLoteMapa = setTimeout(() => {
+                    abrirTarjetaFlotanteLote(u, fracc, mza, lote);
+                }, 220);
+                return;
+            }
+
             if (!u || !esCotizable(u.estatus)) {
                 const estLabel = u ? estiloSemaforo(u.estatus).label : 'Vendida';
                 mostrarToast(`M${String(mza).split('-')[0]} L${lote} (${estLabel}) ya está cerrada/no disponible y no se puede cotizar.`, 'warn');
                 return;
             }
+            cargarUnidadEnCotizador(u);
+        }
+
+        function dobleClicLoteMapa(fracc, mza, lote) {
+            clearTimeout(clickTimerLoteMapa);
+            const u = buscarEnInventario(fracc, mza, lote);
+            if (!u || !esCotizable(u.estatus)) {
+                const estLabel = u ? estiloSemaforo(u.estatus).label : 'Vendida';
+                mostrarToast(`M${String(mza).split('-')[0]} L${lote} (${estLabel}) no está disponible para simular.`, 'warn');
+                return;
+            }
+            cerrarTarjetaFlotanteLote();
+            modoEntradaInicio = 'hogar';
             cargarUnidadEnCotizador(u);
         }
 
@@ -1940,7 +2135,7 @@
                                     ? `<span class="text-[11px] font-extrabold text-amber-800 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-full">En Crédito</span>`
                                     : `<span class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Disponible</span>`;
                             return `
-                            <div onclick='cargarUnidadEnCotizador(${JSON.stringify(u).replace(/'/g, "&apos;")})' class="cursor-pointer bg-white hover:bg-amber-50/40 border border-slate-200 hover:border-[#D2983C] rounded-xl p-3.5 shadow-sm transition flex flex-col justify-between gap-2">
+                            <div onclick='manejarClicTarjeta(${JSON.stringify(u).replace(/'/g, "&apos;")})' class="${modoEntradaInicio === 'tarjetas' ? 'cursor-default' : 'cursor-pointer hover:bg-amber-50/40 hover:border-[#D2983C]'} bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm transition flex flex-col justify-between gap-2">
                                 <div class="flex items-center justify-between">
                                     <span class="px-2.5 py-0.5 rounded-md bg-ctu text-white text-[11px] font-black">M${u.mza} · L${u.lote}</span>
                                     ${badgeEst}
@@ -1967,6 +2162,14 @@
                     </div>
                 </div>
             `).join('');
+        }
+
+        function manejarClicTarjeta(u) {
+            if (modoEntradaInicio === 'tarjetas') {
+                mostrarToast('Vista Tarjetas en modo solo informativo.', 'info');
+                return;
+            }
+            cargarUnidadEnCotizador(u);
         }
 
         function cargarUnidadEnCotizador(u) {
@@ -2927,6 +3130,39 @@
             }
         }
 
+        async function cambiarPromoUnidad(idx, campo, nuevoValor) {
+            const u = inventarioBD[idx];
+            if (!u) return;
+            const valNum = Math.max(0, round2(parseFloat(nuevoValor) || 0));
+            u[campo] = valNum;
+            guardarCacheInventario();
+            poblarFraccionamientos();
+            if (!document.getElementById('vista-mapa').classList.contains('hidden')) renderMapa();
+
+            const etiquetaCampo = campo === 'descuento' ? 'Bono del Mes' : 'Impulso Mes';
+            const urlApp = (document.getElementById('url-apps-script')?.value || DEFAULT_APPS_SCRIPT_URL).trim();
+
+            if (urlApp && urlApp.includes('/exec')) {
+                const resp = await enviarViaJSONP(urlApp, {
+                    action: 'updatePromo',
+                    fracc: u.fracc,
+                    mza: String(u.mza),
+                    lote: String(u.lote),
+                    descuento: String(Number(u.descuento) || 0),
+                    impulso: String(Number(u.impulso) || 0)
+                });
+                if (resp && resp.ok) {
+                    document.getElementById('aviso-apps-script-version')?.classList.add('hidden');
+                    mostrarToast(`✅ ${etiquetaCampo} actualizado en Sheets: M${u.mza} L${u.lote} → ${formatoMoneda(valNum)}`, 'ok');
+                } else {
+                    document.getElementById('aviso-apps-script-version')?.classList.remove('hidden');
+                    mostrarToast(`${etiquetaCampo} M${u.mza} L${u.lote} → ${formatoMoneda(valNum)} (guardado local; actualiza Nueva Versión en Apps Script)`, 'warn');
+                }
+            } else {
+                mostrarToast(`${etiquetaCampo} M${u.mza} L${u.lote} → ${formatoMoneda(valNum)} (guardado local)`, 'info');
+            }
+        }
+
         async function cambiarEstatusUnidad(idx, nuevoEst) {
             const u = inventarioBD[idx];
             if (!u) return;
@@ -2970,7 +3206,7 @@
 
         function validarPinAdmin() {
             const pin = document.getElementById('admin-pin-input')?.value || '';
-            if (pin === '0210') {
+            if (pin === '1234') {
                 adminDesbloqueado = true;
                 document.getElementById('admin-lock').classList.add('hidden');
                 document.getElementById('admin-panel').classList.remove('hidden');
@@ -3386,6 +3622,7 @@ function doPost(e) {
         // 8. INICIALIZACIÓN SEGURA
         // =========================================================================
         function iniciarApp() {
+            mostrarFraseMotivacionalDelDia();
             try {
                 const logoGuardado = localStorage.getItem(LOGO_CTU_STORAGE_KEY);
                 if (logoGuardado) aplicarSrcLogoCTU(logoGuardado);
